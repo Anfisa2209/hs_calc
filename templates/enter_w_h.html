@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Форма расчета</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link rel="stylesheet" href="static/css/style.css">
+
+</head>
+<body>
+    <!--- для отображения сообщений--->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <ul class="flashes">
+            {% for category, message in messages %}
+                <li class="{{ category }}">{{ message }}</li>
+            {% endfor %}
+            </ul>
+        {% endif %}
+    {% endwith %}
+
+    <h1>Введите параметры</h1>
+
+    <div class="container">
+        <div class="form-column">
+            <form method="POST" id="calculation-form">
+                {{ form.hidden_tag() }}
+                <p>
+                    {{ form.width.label }}<br>
+                    {{ form.width(size=32) }}<br>
+                    {% for error in form.width.errors %}
+                        <span style="color: red;">[{{ error }}]</span>
+                    {% endfor %}
+                </p>
+
+                <p>
+                    {{ form.height.label }}<br>
+                    {{ form.height(size=32) }}<br>
+                    {% for error in form.height.errors %}
+                        <span style="color: red;">[{{ error }}]</span>
+                    {% endfor %}
+                </p>
+
+                <p>
+        {{ form.has_rain() }} {{ form.has_rain.label }}
+        </p>
+
+        <!-- Новые поля -->
+        <p>
+            {{ form.color.label }}<br>
+            {% for subfield in form.color %}
+                <tr>
+                    <td>{{ subfield }}</td>
+                    <td>{{ subfield.label }}</td>
+                </tr>
+            {% endfor %}
+        </p>
+
+        <p>
+            {{ form.hardware.label }}<br>
+            {% for subfield in form.hardware %}
+                <tr>
+                    <td>{{ subfield }}</td>
+                    <td>{{ subfield.label }}</td>
+                </tr>
+            {% endfor %}
+        </p>
+
+        <p>
+            {{ form.glazing.label }}<br>
+            {% for subfield in form.glazing %}
+                <tr>
+                    <td>{{ subfield }}</td>
+                    <td>{{ subfield.label }}</td>
+                </tr>
+            {% endfor %}
+        </p>
+
+                <!-- Скрытое поле для хранения выбранных схем -->
+                <input type="hidden" name="scheme_choices" id="scheme-choices-hidden">
+
+                <p>{{ form.submit() }}</p>
+            </form>
+        </div>
+        
+        <div class="schemes-column">
+            <div id="schemes-section" style="display:none;">
+                <h2>Подходящие схемы:</h2>
+                <div id="schemes-container" class="schemes-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    $(document).ready(function() {
+        let selectedSchemes = [];
+
+        function checkAndLoadSchemes() {
+            const width = $('#width').val();
+            if (width) {
+                $.getJSON(`/get_schemes/${width}`, function(schemes) {
+                    const container = $('#schemes-container');
+                    container.empty();
+
+                    if (schemes.length > 0) {
+                        schemes.forEach(scheme => {
+                            // Проверяем, была ли схема выбрана ранее
+                            const isSelected = selectedSchemes.includes(scheme.name);
+
+                            const schemeCard = `
+                                <div class="scheme-card ${isSelected ? 'selected' : ''}" data-scheme-name="${scheme.name}">
+                                    <div class="scheme-name">${scheme.name}</div>
+                                    <img src="${scheme.image_url}"
+                                         alt="${scheme.name}"
+                                         class="scheme-img"
+                                         onerror="this.style.display='none'">
+                                    <div class="scheme-checkbox">
+                                        <input type="checkbox" name="scheme_checkbox" value="${scheme.name}" ${isSelected ? 'checked' : ''}>
+                                        Выбрать
+                                    </div>
+                                </div>
+                            `;
+                            container.append(schemeCard);
+                        });
+                        $('#schemes-section').show();
+                    } else {
+                        $('#schemes-section').show();
+                        container.html('<p>Нет подходящих схем для указанной ширины</p>');
+                        selectedSchemes = []; // Сбрасываем выбранные схемы, если нет подходящих
+                    }
+
+                    // Обновляем скрытое поле
+                    $('#scheme-choices-hidden').val(selectedSchemes.join(','));
+                });
+            } else {
+                $('#schemes-section').hide();
+            }
+        }
+
+        // Проверяем при загрузке страницы
+        checkAndLoadSchemes();
+
+        // Обработчики для полей ширины и высоты
+        $('#width, #height').on('blur', function() {
+            checkAndLoadSchemes();
+        });
+
+        // Обработчик клика по карточке схемы
+        $(document).on('click', '.scheme-card', function(e) {
+            if (!$(e.target).is('input[type="checkbox"]')) {
+                const checkbox = $(this).find('input[type="checkbox"]');
+                const schemeName = $(this).data('scheme-name');
+
+                checkbox.prop('checked', !checkbox.prop('checked'));
+
+                // Обновляем список выбранных схем
+                if (checkbox.prop('checked')) {
+                    $(this).addClass('selected');
+                    if (!selectedSchemes.includes(schemeName)) {
+                        selectedSchemes.push(schemeName);
+                    }
+                } else {
+                    $(this).removeClass('selected');
+                    selectedSchemes = selectedSchemes.filter(name => name !== schemeName);
+                }
+
+                // Обновляем скрытое поле
+                $('#scheme-choices-hidden').val(selectedSchemes.join(','));
+            }
+        });
+
+        // Обработчик изменения состояния чекбокса
+        $(document).on('change', '.scheme-card input[type="checkbox"]', function() {
+            const schemeName = $(this).val();
+            const schemeCard = $(this).closest('.scheme-card');
+
+            if ($(this).prop('checked')) {
+                schemeCard.addClass('selected');
+                if (!selectedSchemes.includes(schemeName)) {
+                    selectedSchemes.push(schemeName);
+                }
+            } else {
+                schemeCard.removeClass('selected');
+                selectedSchemes = selectedSchemes.filter(name => name !== schemeName);
+            }
+
+            // Обновляем скрытое поле
+            $('#scheme-choices-hidden').val(selectedSchemes.join(','));
+        });
+
+        // Обработчик отправки формы
+        $('#calculation-form').on('submit', function(e) {
+            // Убеждаемся, что скрытое поле обновлено перед отправкой
+            $('#scheme-choices-hidden').val(selectedSchemes.join(','));
+
+            // Проверяем, что выбрана хотя бы одна схема
+            if (selectedSchemes.length === 0) {
+                e.preventDefault();
+                alert('Пожалуйста, выберите хотя бы одну схему');
+                return false;
+            }
+        });
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+blinker
+certifi
+charset
+click
+colorama
+Flask
+Flask
+idna
+itsdangerous
+Jinja2
+MarkupSafe
+requests
+urllib3
+Werkzeug
+WTForms

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Данные схем</title>
+    <style>
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        .download-btn {
+            margin-bottom: 30px;
+            padding: 8px 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        .download-btn:hover {
+            background-color: #45a049;
+        }
+        .labor-btn {
+            background-color: #ff4444;
+            margin-top: 20px;
+        }
+        .labor-btn:hover {
+            background-color: #cc0000;
+        }
+        .total-row {
+            font-weight: bold;
+            background-color: #f9f9f9;
+        }
+    </style>
+    <!-- Подключаем библиотеку SheetJS для работы с Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+    {% for scheme_name, scheme_data in data.items() %}
+        <h2>Схема {{ scheme_name[-1] }}</h2>
+        <table id="table-{{ scheme_name }}" data-width="{{ portal_width }}" data-height="{{ portal_height }}">
+            <thead>
+                <tr>
+                    <th>ВИД</th>
+                    <th>ЦЕНА</th>
+                    <th>РАЗМЕР, мм</th>
+                    <th>КОЛ-ВО</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% set ns = namespace(total_price=0) %}
+                {% for detail_name, detail_data in scheme_data.items() %}
+                    {% if detail_data and detail_data is mapping %}
+                        {% set rows = [] %}
+
+                        {# Собираем все записи из w_list #}
+                        {% for size, count in detail_data.get('w_list', {}).items() if size != 0 and count != 0 %}
+                            {% set _ = rows.append({'size': size, 'count': count}) %}
+                        {% endfor %}
+
+                        {# Собираем все записи из h_list #}
+                        {% for size, count in detail_data.get('h_list', {}).items() if size != 0 and count != 0 %}
+                            {% set _ = rows.append({'size': size, 'count': count}) %}
+                        {% endfor %}
+
+                        {% if rows %}
+                            {% for row in rows %}
+                                <tr>
+                                    {% if loop.first %}
+                                        <td rowspan="{{ rows|length }}">{{ detail_name }}</td>
+                                        <td rowspan="{{ rows|length }}">{{ detail_data.price }}</td>
+                                        {% set ns.total_price = ns.total_price + detail_data.price %}
+                                    {% endif %}
+                                    <td>{{ row.size }}</td>
+                                    <td>{{ row.count }}</td>
+                                </tr>
+                            {% endfor %}
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+
+                {# Добавляем строку ИТОГО #}
+                <tr class="total-row">
+                    <td>ИТОГО</td>
+                    <td>{{ ns.total_price|round(2) }}</td>
+                    <td colspan="2"></td>
+                </tr>
+            </tbody>
+        </table>
+        <button class="download-btn" onclick="exportToExcel('{{ scheme_name }}', 'Схема {{ scheme_name[-1] }}')">
+            Скачать себестоимость в Excel
+        </button>
+
+        {# Скрытая таблица для экспорта трудозатрат #}
+        {% if labor_data and labor_data.get(scheme_name) %}
+        <table id="labor-{{ scheme_name }}" style="display: none;" data-width="{{ portal_width }}" data-height="{{ portal_height }}">
+            <thead>
+                <tr>
+                    <th>Деталь</th>
+                    <th>Столяр</th>
+                    <th>Маляр</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% set ns = namespace(total_stolyar=0, total_malyar=0) %}
+
+                {% for detail, costs in labor_data[scheme_name].items() %}
+                    <tr>
+                        <td>{{ detail }}</td>
+                        <td>{{ costs['столяр'] }}</td>
+                        <td>{{ costs['маляр'] }}</td>
+                    </tr>
+                    {% set ns.total_stolyar = ns.total_stolyar + costs['столяр'] %}
+                    {% set ns.total_malyar = ns.total_malyar + costs['маляр'] %}
+                {% endfor %}
+
+                <tr class="total-row">
+                    <td>ИТОГО</td>
+                    <td>{{ ns.total_stolyar|round(2) }}</td>
+                    <td>{{ ns.total_malyar|round(2) }}</td>
+                </tr>
+            </tbody>
+        </table>
+        <button class="download-btn labor-btn" onclick="exportLaborToExcel('{{ scheme_name }}', 'Трудозатраты_схема_{{ scheme_name[-1] }}')">
+            Скачать трудозатраты в Excel
+        </button>
+        {% endif %}
+
+        <hr style="margin: 40px 0; border: 1px solid #ddd;">
+    {% endfor %}
+
+    <script>
+        function createWorksheetWithHeader(table, schemeName) {
+            // Получаем ширину и высоту из data-атрибутов
+            const width = table.getAttribute('data-width');
+            const height = table.getAttribute('data-height');
+
+            // Создаем новый рабочий лист из таблицы
+            const ws = XLSX.utils.table_to_sheet(table);
+
+            // Создаем массив массивов из данных таблицы
+            const tableArray = XLSX.utils.sheet_to_json(ws, {header: 1});
+
+            // Добавляем заголовок в начало
+            const header = [`Схема ${schemeName.slice(-1)}, ${width}, ${height}`];
+            tableArray.unshift(header);
+
+            // Создаем новый рабочий лист с заголовком
+            const newWs = XLSX.utils.aoa_to_sheet(tableArray);
+
+            // Сохраняем объединенные ячейки (rowspan) и сдвигаем их на 1 строку вниз
+            if (ws['!merges']) {
+                newWs['!merges'] = ws['!merges'].map(merge => {
+                    return {
+                        s: {r: merge.s.r + 1, c: merge.s.c},
+                        e: {r: merge.e.r + 1, c: merge.e.c}
+                    };
+                });
+            }
+
+            return newWs;
+        }
+
+        function exportToExcel(schemeName, fileName) {
+            // Получаем таблицу по ID
+            const table = document.getElementById(`table-${schemeName}`);
+
+            // Создаем новый рабочий лист с заголовком
+            const ws = createWorksheetWithHeader(table, schemeName);
+
+            // Создаем новую книгу Excel
+            const wb = XLSX.utils.book_new();
+
+            // Добавляем рабочий лист в книгу
+            XLSX.utils.book_append_sheet(wb, ws, "Данные");
+
+            // Сохраняем файл
+            XLSX.writeFile(wb, `${fileName}.xlsx`);
+        }
+
+        function exportLaborToExcel(schemeName, fileName) {
+            // Получаем скрытую таблицу трудозатрат по ID
+            const table = document.getElementById(`labor-${schemeName}`);
+
+            if (!table) {
+                alert('Нет данных о трудозатратах для этой схемы');
+                return;
+            }
+
+            // Создаем новый рабочий лист с заголовком
+            const ws = createWorksheetWithHeader(table, schemeName);
+
+            // Создаем новую книгу Excel
+            const wb = XLSX.utils.book_new();
+
+            // Добавляем рабочий лист в книгу
+            XLSX.utils.book_append_sheet(wb, ws, "Трудозатраты");
+
+            // Сохраняем файл
+            XLSX.writeFile(wb, `${fileName}.xlsx`);
+        }
+    </script>
+</body>
+</html>
