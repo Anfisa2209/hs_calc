@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Глухари – расчёт и результаты</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fb;
+            margin: 0;
+            padding: 2rem;
+            color: #1e2a3e;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            padding: 2rem;
+        }
+        h1 {
+            font-size: 1.6rem;
+            margin-bottom: 1rem;
+            font-weight: 500;
+            color: #0f3b2c;
+        }
+        .n-section {
+            background: #eef2fa;
+            padding: 1.2rem 1.5rem;
+            border-radius: 20px;
+            margin-bottom: 1.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 1.5rem;
+        }
+        .n-field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+        .n-field label {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #1e4663;
+        }
+        .n-field input {
+            padding: 0.6rem 1rem;
+            font-size: 1rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 14px;
+            width: 160px;
+            transition: 0.2s;
+        }
+        .n-field input:focus {
+            outline: none;
+            border-color: #2c7a4d;
+            box-shadow: 0 0 0 2px rgba(44,122,77,0.2);
+        }
+        button {
+            background: #2c7a4d;
+            color: white;
+            border: none;
+            padding: 0.6rem 1.4rem;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        button:hover {
+            background: #1e5a3a;
+            transform: translateY(-1px);
+        }
+        button:disabled {
+            background: #9aaebf;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .material-group, .color-group {
+            background: #ffffffcc;
+            padding: 0.4rem 1rem;
+            border-radius: 40px;
+            display: flex;
+            gap: 1.5rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .material-group span, .color-group  {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #1e4663;
+        }
+        .material-group label, .color-group  {
+            font-weight: normal;
+            font-size: 0.9rem;
+            margin-left: 0.3rem;
+            color: #1e2a3e;
+        }
+        .glukhar-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 1.5rem;
+            margin: 1.5rem 0 2rem;
+        }
+        .glukhar-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 24px;
+            padding: 1.2rem 1.2rem 1.5rem;
+            transition: 0.2s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+        }
+        .glukhar-card h3 {
+            margin: 0 0 1rem 0;
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #0b3b2f;
+            border-left: 4px solid #2c7a4d;
+            padding-left: 0.8rem;
+        }
+        .form-row {
+            margin-bottom: 0.9rem;
+            display: flex;
+            flex-direction: column;
+        }
+        .form-row label {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #2c3e4e;
+            margin-bottom: 0.25rem;
+        }
+        .form-row input, .form-row .checkbox-group {
+            padding: 0.5rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 14px;
+            font-size: 0.9rem;
+        }
+        .form-row input[type="number"] {
+            width: 100%;
+        }
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 20px;
+            padding: 0.4rem 0.8rem;
+        }
+        .checkbox-group input {
+            width: 18px;
+            height: 18px;
+            margin: 0;
+        }
+        .error-message {
+            background: #fee2e2;
+            color: #b91c1c;
+            padding: 0.6rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            margin-top: 0.5rem;
+            text-align: center;
+        }
+        .submit-area {
+            text-align: center;
+            margin-top: 1rem;
+        }
+        .info-badge {
+            background: #e9f5ef;
+            border-radius: 40px;
+            padding: 0.4rem 1rem;
+            font-size: 0.85rem;
+            color: #0f3b2c;
+            display: inline-block;
+        }
+        .hidden-card {
+            display: none;
+        }
+        .result-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 2rem;
+            background: white;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .result-table th, .result-table td {
+            border: 1px solid #e2e8f0;
+            padding: 10px 12px;
+            text-align: left;
+            vertical-align: top;
+        }
+        .result-table th {
+            background: #eef2fa;
+            font-weight: 600;
+            color: #1e4663;
+        }
+        .result-table tr:last-child td {
+            font-weight: bold;
+            background: #f8fafc;
+        }
+        .results-container {
+            margin-top: 2rem;
+            border-top: 2px solid #cbd5e1;
+            padding-top: 1.5rem;
+        }
+        .total-order {
+            font-size: 1.2rem;
+            font-weight: bold;
+            background: #e9f5ef;
+            padding: 0.8rem 1.2rem;
+            border-radius: 40px;
+            display: inline-block;
+            margin: 1rem 0;
+        }
+        .download-btn {
+            background: #1e4663;
+            margin-left: 1rem;
+        }
+        .download-btn:hover {
+            background: #0f2c42;
+        }
+    </style>
+    <!-- Либа грузится асинхронно, но теперь есть механизм ожидания -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" async defer></script>
+</head>
+<body>
+<div class="container">
+    <h1>📐 Формирование заказа глухарей</h1>
+
+    <div class="n-section">
+        <div class="n-field">
+            <label>🦉 Сколько всего глухарей в заказе? (N)</label>
+            <input type="number" id="totalN" min="1" value="4" step="1">
+        </div>
+        <button id="generateBtn">Создать формы</button>
+        <div class="info-badge" id="sumStatus">Сумма amount: 0 / N</div>
+    </div>
+
+    <div class="material-group">
+        <span>🌲 Материал:</span>
+        <label><input type="radio" name="material" value="сосна" checked> Сосна</label>
+        <label><input type="radio" name="material" value="дуб"> Дуб</label>
+        <label><input type="radio" name="material" value="лиственница"> Лиственница</label>
+    </div>
+
+    <div class="color-group">
+        <span>🖌 Покраска:</span>
+        <label><input type="radio" name="color" value="RAL" checked> RAL</label>
+        <label><input type="radio" name="color" value="Лесс"> Лесс</label>
+    </div>
+
+    <div id="formsContainer"></div>
+
+    <div class="submit-area">
+        <button id="submitBtn" disabled>РАССЧИТАТЬ</button>
+    </div>
+    <div id="globalError" class="error-message" style="display: none;"></div>
+
+    <div id="resultsContainer" class="results-container" style="display: none;"></div>
+</div>
+
+<script>
+    (function() {
+        let currentN = 4;
+        let glukharForms = [];
+        let submitEnabled = false;
+
+        const formsContainer = document.getElementById('formsContainer');
+        const totalNInput = document.getElementById('totalN');
+        const generateBtn = document.getElementById('generateBtn');
+        const submitBtn = document.getElementById('submitBtn');
+        const sumStatusSpan = document.getElementById('sumStatus');
+        const globalErrorDiv = document.getElementById('globalError');
+        const resultsContainer = document.getElementById('resultsContainer');
+
+        // ---------- Функция ожидания загрузки XLSX ----------
+        function waitForXLSX(maxWaitMs = 5000) {
+            return new Promise((resolve, reject) => {
+                if (typeof XLSX !== 'undefined') return resolve();
+                const start = Date.now();
+                const interval = setInterval(() => {
+                    if (typeof XLSX !== 'undefined') {
+                        clearInterval(interval);
+                        resolve();
+                    } else if (Date.now() - start > maxWaitMs) {
+                        clearInterval(interval);
+                        reject(new Error('Timeout: XLSX not loaded'));
+                    }
+                }, 50);
+            });
+        }
+
+        // ---------- функции управления формой ----------
+        function updateSumAndVisibility() {
+            if (!glukharForms.length) {
+                sumStatusSpan.innerText = `Сумма amount: 0 / ${currentN}`;
+                submitBtn.disabled = true;
+                return;
+            }
+            let amounts = [];
+            for (let i = 0; i < glukharForms.length; i++) {
+                const amountInput = glukharForms[i].querySelector('.amount-field');
+                let val = parseFloat(amountInput.value);
+                if (isNaN(val)) val = 0;
+                amounts[i] = Math.max(0, val);
+            }
+            const total = amounts.reduce((a,b) => a + b, 0);
+            sumStatusSpan.innerText = `Сумма amount: ${total} / ${currentN}`;
+
+            let hideFromIndex = -1;
+            if (total === currentN && currentN > 0) {
+                let cumulative = 0;
+                for (let i = 0; i < amounts.length; i++) {
+                    cumulative += amounts[i];
+                    if (cumulative === currentN) {
+                        hideFromIndex = i + 1;
+                        break;
+                    }
+                }
+            }
+
+            for (let i = 0; i < glukharForms.length; i++) {
+                const card = glukharForms[i];
+                const shouldHide = (hideFromIndex !== -1 && i >= hideFromIndex);
+                if (shouldHide) {
+                    card.classList.add('hidden-card');
+                    const widthInput = card.querySelector('.width-field');
+                    const heightInput = card.querySelector('.height-field');
+                    const amountInput = card.querySelector('.amount-field');
+                    const checkbox = card.querySelector('.shape-checkbox');
+                    if (widthInput) { widthInput.value = 0; widthInput.disabled = true; }
+                    if (heightInput) { heightInput.value = 0; heightInput.disabled = true; }
+                    if (amountInput) { amountInput.value = 0; amountInput.disabled = true; }
+                    if (checkbox) { checkbox.checked = false; checkbox.disabled = true; }
+                } else {
+                    card.classList.remove('hidden-card');
+                    const widthInput = card.querySelector('.width-field');
+                    const heightInput = card.querySelector('.height-field');
+                    const amountInput = card.querySelector('.amount-field');
+                    const checkbox = card.querySelector('.shape-checkbox');
+                    if (widthInput) widthInput.disabled = false;
+                    if (heightInput) heightInput.disabled = false;
+                    if (amountInput) amountInput.disabled = false;
+                    if (checkbox) checkbox.disabled = false;
+                }
+            }
+
+            let recalcTotal = 0;
+            for (let i = 0; i < glukharForms.length; i++) {
+                if (!glukharForms[i].classList.contains('hidden-card')) {
+                    const amountInput = glukharForms[i].querySelector('.amount-field');
+                    let val = parseFloat(amountInput.value);
+                    if (isNaN(val)) val = 0;
+                    recalcTotal += val;
+                }
+            }
+            sumStatusSpan.innerText = `Сумма amount: ${recalcTotal} / ${currentN}`;
+
+            if (recalcTotal === currentN && currentN > 0) {
+                submitBtn.disabled = false;
+                globalErrorDiv.style.display = 'none';
+                submitEnabled = true;
+            } else {
+                submitBtn.disabled = true;
+                submitEnabled = false;
+                if (recalcTotal !== currentN && glukharForms.length > 0) {
+                    globalErrorDiv.innerText = `⚠️ Сумма количеств (${recalcTotal}) не равна общему числу глухарей (${currentN}). Отредактируйте поля amount.`;
+                    globalErrorDiv.style.display = 'block';
+                } else {
+                    globalErrorDiv.style.display = 'none';
+                }
+            }
+        }
+
+        function buildForms(n) {
+            formsContainer.innerHTML = '';
+            if (!n || n < 1) {
+                formsContainer.innerHTML = '<div class="error-message">Введите корректное N (целое число ≥ 1)</div>';
+                glukharForms = [];
+                submitBtn.disabled = true;
+                sumStatusSpan.innerText = `Сумма amount: 0 / ${currentN}`;
+                return;
+            }
+
+            const gridDiv = document.createElement('div');
+            gridDiv.className = 'glukhar-grid';
+            const formCards = [];
+
+            for (let i = 1; i <= n; i++) {
+                const card = document.createElement('div');
+                card.className = 'glukhar-card';
+                card.dataset.index = i;
+                card.innerHTML = `
+                    <h3>🪵 Глухарь ${i}</h3>
+                    <div class="form-row">
+                        <label>Ширина (мм):</label>
+                        <input type="number" step="any" class="width-field" value="0" placeholder="например 2600">
+                    </div>
+                    <div class="form-row">
+                        <label>Высота (мм):</label>
+                        <input type="number" step="any" class="height-field" value="0" placeholder="например 2600">
+                    </div>
+                    <div class="form-row">
+                        <div class="checkbox-group">
+                            <input type="checkbox" class="shape-checkbox">
+                            <label>Форма глухаря НЕ прямоугольник</label>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <label>Количество (amount):</label>
+                        <input type="number" min="0" step="1" class="amount-field" value="0">
+                    </div>
+                `;
+                gridDiv.appendChild(card);
+                formCards.push(card);
+            }
+
+            formsContainer.appendChild(gridDiv);
+            glukharForms = formCards;
+            attachAmountListeners();
+            attachDimensionListeners();
+            updateSumAndVisibility();
+        }
+
+        function attachAmountListeners() {
+            for (let i = 0; i < glukharForms.length; i++) {
+                const amountField = glukharForms[i].querySelector('.amount-field');
+                if (amountField) {
+                    amountField.removeEventListener('input', handleAmountChange);
+                    amountField.addEventListener('input', handleAmountChange);
+                }
+            }
+        }
+
+        function attachDimensionListeners() {
+            for (let i = 0; i < glukharForms.length; i++) {
+                const widthField = glukharForms[i].querySelector('.width-field');
+                const heightField = glukharForms[i].querySelector('.height-field');
+                const handler = () => {
+                    if (globalErrorDiv.innerText.includes('ширина') || globalErrorDiv.innerText.includes('высота')) {
+                        globalErrorDiv.style.display = 'none';
+                        globalErrorDiv.innerText = '';
+                    }
+                };
+                if (widthField) {
+                    widthField.removeEventListener('input', handler);
+                    widthField.addEventListener('input', handler);
+                }
+                if (heightField) {
+                    heightField.removeEventListener('input', handler);
+                    heightField.addEventListener('input', handler);
+                }
+            }
+        }
+
+        function handleAmountChange(e) {
+            let val = parseFloat(e.target.value);
+            if (isNaN(val)) val = 0;
+            if (val < 0) e.target.value = 0;
+            updateSumAndVisibility();
+        }
+
+        function regenerate() {
+            let n = parseInt(totalNInput.value, 10);
+            if (isNaN(n) || n < 1) {
+                totalNInput.value = currentN;
+                n = currentN;
+            }
+            currentN = n;
+            buildForms(currentN);
+            resultsContainer.style.display = 'none';
+        }
+
+        // ---------- отображение результатов ----------
+        function displayResults(data) {
+            resultsContainer.innerHTML = '';
+            const glukharKeys = Object.keys(data).filter(k => k.startsWith('glukhar')).sort((a,b) => {
+                const numA = parseInt(a.replace('glukhar',''));
+                const numB = parseInt(b.replace('glukhar',''));
+                return numA - numB;
+            });
+
+            if (glukharKeys.length === 0) {
+                resultsContainer.innerHTML = '<div class="error-message">Нет данных для отображения</div>';
+                resultsContainer.style.display = 'block';
+                return;
+            }
+
+            let totalOrderPrice = 0;
+
+            for (let idx = 0; idx < glukharKeys.length; idx++) {
+                const key = glukharKeys[idx];
+                const glukhar = data[key];
+                const N_amount = glukhar['N'];
+
+                const materialKey = Object.keys(glukhar).find(k => k.startsWith('Брус'));
+                const materialFullName = materialKey || 'Брус (сосна)';
+                const color = glukhar['RAL-эмаль'] ? 'RAL' : (glukhar['Лесс-лак'] ? 'Лесс' : 'RAL');
+
+                const rowOrder = [
+                    { display: materialFullName, keyFunc: () => materialFullName, isSimpleNumber: false },
+                    { display: color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', keyFunc: () => color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', isSimpleNumber: false },
+                    ...(color === 'RAL' ? [{ display: 'RAL-грунт', keyFunc: () => 'RAL-грунт', isSimpleNumber: false }] : []),
+                    ...(color === 'Лесс' ? [{ display: 'Лесс-грунт', keyFunc: () => 'Лесс-грунт', isSimpleNumber: false }] : []),
+                    { display: 'Стеклопакет', keyFunc: () => 'Стеклопакет', isSimpleNumber: false },
+                    { display: 'Выгрузка', keyFunc: () => 'Выгрузка', isSimpleNumber: true, showIfZero: false },
+                    { display: 'Доставка стекла', keyFunc: () => 'Доставка стекла', isSimpleNumber: true, showIfZero: true },
+                    { display: 'Работа столяра', keyFunc: () => 'Работа столяра', isSimpleNumber: false },
+                    { display: 'Работа маляра', keyFunc: () => 'Работа маляра', isSimpleNumber: false },
+                    { display: 'ИТОГО', keyFunc: () => 'ИТОГО', isSimpleNumber: false }
+                ];
+
+                const table = document.createElement('table');
+                table.className = 'result-table';
+                const caption = document.createElement('caption');
+                caption.textContent = `Глухарь ${idx+1}`;
+                caption.style.fontSize = '1.2rem';
+                caption.style.fontWeight = 'bold';
+                caption.style.margin = '0.5rem 0';
+                caption.style.textAlign = 'left';
+                table.appendChild(caption);
+
+                const thead = document.createElement('thead');
+                const headerRow = document.createElement('tr');
+                const headers = ['НАИМЕНОВАНИЕ', 'ЦЕНА', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `ЦЕНА ЗА ${N_amount} ШТ`];
+                headers.forEach(h => {
+                    const th = document.createElement('th');
+                    th.textContent = h;
+                    headerRow.appendChild(th);
+                });
+                thead.appendChild(headerRow);
+                table.appendChild(thead);
+
+                const tbody = document.createElement('tbody');
+                for (let item of rowOrder) {
+                    const rowKey = item.keyFunc();
+                    const rowData = glukhar[rowKey];
+                    if (rowData === undefined) continue;
+
+                    if (item.isSimpleNumber && typeof rowData === 'number') {
+                        const value = rowData;
+                        if (item.display === 'Выгрузка' && value === 0) continue;
+                        const tr = document.createElement('tr');
+                        tr.appendChild(createCell(item.display));
+                        tr.appendChild(createCell(value.toFixed(2)));
+                        tr.appendChild(createCell('—'));
+                        tr.appendChild(createCell('1'));
+                        tr.appendChild(createCell(N_amount));
+                        tr.appendChild(createCell((value * N_amount).toFixed(2)));
+                        tbody.appendChild(tr);
+                        continue;
+                    }
+
+                    if (typeof rowData === 'object' && rowData !== null) {
+                        const tr = document.createElement('tr');
+                        tr.appendChild(createCell(item.display));
+                        tr.appendChild(createCell(typeof rowData.price === 'number' ? rowData.price.toFixed(2) : rowData.price));
+                        let sizeText = '—';
+                        if (rowData.length && typeof rowData.length === 'object') {
+                            sizeText = `${rowData.length.w} x ${rowData.length.h}`;
+                        } else if (rowData.length !== undefined && rowData.length !== '-') {
+                            sizeText = rowData.length;
+                        }
+                        tr.appendChild(createCell(sizeText));
+                        tr.appendChild(createCell(rowData.amount));
+                        tr.appendChild(createCell(rowData.N_amount));
+                        tr.appendChild(createCell(typeof rowData.N_price === 'number' ? rowData.N_price.toFixed(2) : rowData.N_price));
+                        tbody.appendChild(tr);
+
+                        if (item.display === 'ИТОГО' && rowData.N_price) {
+                            totalOrderPrice += rowData.N_price;
+                        }
+                        continue;
+                    }
+                }
+                table.appendChild(tbody);
+                resultsContainer.appendChild(table);
+            }
+
+            const totalDiv = document.createElement('div');
+            totalDiv.className = 'total-order';
+            totalDiv.textContent = `ЗА ВЕСЬ ЗАКАЗ: ${totalOrderPrice.toFixed(2)} руб.`;
+            resultsContainer.appendChild(totalDiv);
+
+            let excelBtn = document.getElementById('excelDownloadBtn');
+            if (!excelBtn) {
+                excelBtn = document.createElement('button');
+                excelBtn.id = 'excelDownloadBtn';
+                excelBtn.textContent = '📎 Скачать таблицы в формате Excel';
+                excelBtn.className = 'download-btn';
+                excelBtn.style.marginTop = '1rem';
+                resultsContainer.appendChild(excelBtn);
+            } else {
+                resultsContainer.appendChild(excelBtn);
+            }
+            // Используем асинхронный обработчик с ожиданием
+            excelBtn.onclick = () => exportToExcel(data, totalOrderPrice);
+
+            resultsContainer.style.display = 'block';
+        }
+
+        function createCell(content) {
+            const td = document.createElement('td');
+            td.textContent = content;
+            return td;
+        }
+
+        // ---------- Асинхронный экспорт в Excel с ожиданием библиотеки ----------
+        async function exportToExcel(data, totalPrice) {
+            try {
+                await waitForXLSX();
+            } catch (err) {
+                alert('Не удалось загрузить библиотеку Excel. Проверьте соединение или перезагрузите страницу.');
+                return;
+            }
+
+            const glukharKeys = Object.keys(data).filter(k => k.startsWith('glukhar')).sort((a,b) => {
+                const numA = parseInt(a.replace('glukhar',''));
+                const numB = parseInt(b.replace('glukhar',''));
+                return numA - numB;
+            });
+
+            const allRows = [];
+
+            for (let idx = 0; idx < glukharKeys.length; idx++) {
+                const key = glukharKeys[idx];
+                const glukhar = data[key];
+                const N_amount = glukhar['N'];
+                const materialKey = Object.keys(glukhar).find(k => k.startsWith('Брус'));
+                const materialFullName = materialKey || 'Брус (сосна)';
+                const color = glukhar['RAL-эмаль'] ? 'RAL' : (glukhar['Лесс-лак'] ? 'Лесс' : 'RAL');
+
+                const rowOrder = [
+                    { display: materialFullName, keyFunc: () => materialFullName, isSimpleNumber: false },
+                    { display: color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', keyFunc: () => color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', isSimpleNumber: false },
+                    ...(color === 'RAL' ? [{ display: 'RAL-грунт', keyFunc: () => 'RAL-грунт', isSimpleNumber: false }] : []),
+                    ...(color === 'Лесс' ? [{ display: 'Лесс-грунт', keyFunc: () => 'Лесс-грунт', isSimpleNumber: false }] : []),
+                    { display: 'Стеклопакет', keyFunc: () => 'Стеклопакет', isSimpleNumber: false },
+                    { display: 'Выгрузка', keyFunc: () => 'Выгрузка', isSimpleNumber: true, showIfZero: false },
+                    { display: 'Доставка стекла', keyFunc: () => 'Доставка стекла', isSimpleNumber: true, showIfZero: true },
+                    { display: 'Работа столяра', keyFunc: () => 'Работа столяра', isSimpleNumber: false },
+                    { display: 'Работа маляра', keyFunc: () => 'Работа маляра', isSimpleNumber: false },
+                    { display: 'ИТОГО', keyFunc: () => 'ИТОГО', isSimpleNumber: false }
+                ];
+
+                allRows.push([`Глухарь ${idx+1}`]);
+                allRows.push(['НАИМЕНОВАНИЕ', 'ЦЕНА', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `ЦЕНА ЗА ${N_amount} ШТ`]);
+
+                for (let item of rowOrder) {
+                    const rowKey = item.keyFunc();
+                    const rowData = glukhar[rowKey];
+                    if (rowData === undefined) continue;
+
+                    if (item.isSimpleNumber && typeof rowData === 'number') {
+                        const value = rowData;
+                        if (item.display === 'Выгрузка' && value === 0) continue;
+                        allRows.push([
+                            item.display,
+                            value.toFixed(2),
+                            '—',
+                            1,
+                            N_amount,
+                            (value * N_amount).toFixed(2)
+                        ]);
+                        continue;
+                    }
+
+                    if (typeof rowData === 'object' && rowData !== null) {
+                        let sizeText = '—';
+                        if (rowData.length && typeof rowData.length === 'object') {
+                            sizeText = `${rowData.length.w} x ${rowData.length.h}`;
+                        } else if (rowData.length !== undefined && rowData.length !== '-') {
+                            sizeText = rowData.length;
+                        }
+                        allRows.push([
+                            item.display,
+                            typeof rowData.price === 'number' ? rowData.price.toFixed(2) : rowData.price,
+                            sizeText,
+                            rowData.amount,
+                            rowData.N_amount,
+                            typeof rowData.N_price === 'number' ? rowData.N_price.toFixed(2) : rowData.N_price
+                        ]);
+                    }
+                }
+                allRows.push([]);
+            }
+            allRows.push([`ЗА ВЕСЬ ЗАКАЗ: ${totalPrice.toFixed(2)} руб.`]);
+
+            const ws = XLSX.utils.aoa_to_sheet(allRows);
+            ws['!cols'] = [{wch:25},{wch:12},{wch:18},{wch:14},{wch:18},{wch:18}];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Глухари');
+            XLSX.writeFile(wb, `glukhari_order_${new Date().toISOString().slice(0,19)}.xlsx`);
+        }
+
+        // ---------- отправка данных на сервер ----------
+        function validateDimensions() {
+            const errors = [];
+            for (let i = 0; i < glukharForms.length; i++) {
+                const card = glukharForms[i];
+                if (card.classList.contains('hidden-card')) continue;
+                const amountInput = card.querySelector('.amount-field');
+                let amount = parseFloat(amountInput?.value) || 0;
+                if (amount <= 0) continue;
+                const widthInput = card.querySelector('.width-field');
+                const heightInput = card.querySelector('.height-field');
+                let width = parseFloat(widthInput?.value);
+                let height = parseFloat(heightInput?.value);
+                if (isNaN(width) || width <= 0) {
+                    errors.push(`Глухарь ${i+1}: ширина должна быть положительным числом (сейчас: ${widthInput?.value || 'пусто'}).`);
+                }
+                if (isNaN(height) || height <= 0) {
+                    errors.push(`Глухарь ${i+1}: высота должна быть положительным числом (сейчас: ${heightInput?.value || 'пусто'}).`);
+                }
+            }
+            return errors;
+        }
+
+        async function submitData() {
+            if (!submitEnabled) {
+                alert('Сумма amount не равна N. Отредактируйте значения.');
+                return;
+            }
+
+            const dimensionErrors = validateDimensions();
+            if (dimensionErrors.length > 0) {
+                globalErrorDiv.innerText = '❌ ' + dimensionErrors.join(' ');
+                globalErrorDiv.style.display = 'block';
+                globalErrorDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                return;
+            }
+
+            const materialRadio = document.querySelector('input[name="material"]:checked');
+            const material = materialRadio ? materialRadio.value : 'сосна';
+            const colorRadio = document.querySelector('input[name="color"]:checked');
+            const color = colorRadio ? colorRadio.value : 'RAL';
+
+            const result = {};
+            let totalAmountCheck = 0;
+            for (let i = 0; i < glukharForms.length; i++) {
+                const card = glukharForms[i];
+                const idx = i + 1;
+                const widthInput = card.querySelector('.width-field');
+                const heightInput = card.querySelector('.height-field');
+                const amountInput = card.querySelector('.amount-field');
+                const checkbox = card.querySelector('.shape-checkbox');
+
+                let width = parseFloat(widthInput?.value) || 0;
+                let height = parseFloat(heightInput?.value) || 0;
+                let amount = parseFloat(amountInput?.value) || 0;
+                let is_not_rectangle = checkbox ? checkbox.checked : false;
+
+                result[`glukhar${idx}`] = { width, height, amount, is_not_rectangle };
+                totalAmountCheck += amount;
+            }
+
+            if (totalAmountCheck !== currentN) {
+                globalErrorDiv.innerText = `⚠️ Сумма количеств (${totalAmountCheck}) не равна общему числу глухарей (${currentN}). Отредактируйте amount.`;
+                globalErrorDiv.style.display = 'block';
+                submitBtn.disabled = true;
+                submitEnabled = false;
+                return;
+            }
+            result.material = material;
+            result.color = color;
+
+            try {
+                const response = await fetch('/glukhar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(result)
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    displayResults(data);
+                } else {
+                    const errText = await response.text();
+                    alert('Ошибка сервера: ' + errText);
+                }
+            } catch (err) {
+                alert('Ошибка соединения: ' + err.message);
+            }
+        }
+
+        // ---------- инициализация ----------
+        generateBtn.addEventListener('click', regenerate);
+        submitBtn.addEventListener('click', submitData);
+        totalNInput.addEventListener('change', () => {
+            const newN = parseInt(totalNInput.value, 10);
+            if (!isNaN(newN) && newN > 0 && newN !== currentN) {
+                regenerate();
+            } else if (isNaN(newN) || newN < 1) {
+                totalNInput.value = currentN;
+            }
+        });
+        regenerate();
+    })();
+</script>
+
+</body>
+</html>

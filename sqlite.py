@@ -157,3 +157,24 @@ def get_salary(beam, worker):
         cursor.execute(req, (beam,))
         res = cursor.fetchone()[0]
         return res
+
+
+def get_price_glukhar(wood_type):
+    with connect:
+        cursor = connect.cursor()
+        req = f'''SELECT price FROM Glukhar WHERE wood_type = ?'''
+        cursor.execute(req, (wood_type,))
+        res = cursor.fetchone()[0]
+        return res
+
+
+def get_price_glass_glukhar_on_area(area):
+    if area >= 10:
+        area = 9
+    with connect:
+        cursor = connect.cursor()
+        req = f'''SELECT price FROM Glukhar_glass WHERE ? >= min_area AND ? < max_area;'''
+        cursor.execute(req, (area, area,))
+        res = cursor.fetchone()[0]
+        return res
+

@@ -2,11 +2,20 @@ from collections import Counter
 from math import ceil
 
 from sqlite import get_price, get_length, get_door_amount, get_fixed_sash_amount, get_rails_amount, get_price_color, \
-    get_coverage_rate_sashes, get_coverage_rate_doors, get_sub_num, get_glass_price, get_salary
+    get_coverage_rate_sashes, get_coverage_rate_doors, get_sub_num, get_glass_price, get_salary, get_price_glukhar, \
+    get_price_glass_glukhar_on_area
 
 GLASS_HEIGHT_DOOR_SUB = 202
 GLASS_HEIGHT_SASH_SUB = 46
+GLUKHAR_GLASS_SUB = 78  # (мм) - ширина бруса, которая отнимается 2 раза (2 раза от высоты и 2 раза от ширины)
+# при расчете размера стеклопакета на глухаре
+WEIGHT_GLASS_CONST = 55  # 55 кг в 1 м² стеклопакета (нужно для расчета веса для определения выгрузки и разноски)
+
 BEAM_LIST_FOR_WORK = ['1K', '2', '3K', '4K', '5K', '6K', '7K', '8K', '9C', '10K', '11K', '14C']
+
+# ЦЕНА ФУРНИТУРЫ
+price_dict = {'Standard': 39500, 'Standard+': 53500}
+length_dict = {'Standard': 2600, 'Standard+': 3000}
 
 
 def mul_dict(dictionary):
@@ -19,7 +28,11 @@ def get_door_area(portal_width, portal_height, scheme):
     door_count = get_door_amount(scheme)
     fixed_sash_count = get_fixed_sash_amount(scheme)
     w = ceil(portal_width / (door_count + fixed_sash_count))
-    return (w * portal_height) / 1000000
+    return (w * portal_height) / 1_000_000
+
+
+def get_perimeter(width, height):
+    return 2 * (width + height) / 1_000
 
 
 def count_frequencies(lst):
@@ -76,6 +89,17 @@ def calculate_parts(total_length, part_length=3000):
     if total_length > 0:
         parts.append(total_length)
     return parts
+
+
+def count_bars(width: float, height: float, bar_length: float = 6000) -> int:
+    """
+    Возвращает количество брусков длиной bar_length (по умолчанию 6 мм),
+    необходимых для покрытия периметра прямоугольника с заданными
+    шириной и высотой.
+    """
+    perimeter = 2 * (width + height) / 1000
+    # Округляем вверх, так как нужно целое число брусков
+    return ceil(perimeter / bar_length)
 
 
 def amount_k1(portal_width, portal_height):
@@ -260,9 +284,6 @@ def get_rails_price(portal_width, scheme, rail_id):
 
 
 def calculate_hardware(scheme, hardware_type):
-    price_dict = {'Standard': 39500, 'Standard+': 53500}
-    length_dict = {'Standard': 2600, 'Standard+': 3000}
-
     doors = get_door_amount(scheme)
     price = price_dict[hardware_type] * doors
     length = length_dict[hardware_type]
@@ -300,6 +321,7 @@ def calculate_color(color, scheme, portal_width, portal_height):
 def calculate_glass(scheme, glass_type, portal_width, portal_height):
     glass_door_w_sub = get_sub_num('door', scheme)  # створка
     glass_sash_w_sub = get_sub_num('sash', scheme)  # глухарь
+
     doors_amount = get_door_amount(scheme)
     sashes_amount = get_fixed_sash_amount(scheme)
     stvorki = doors_amount + sashes_amount
@@ -307,7 +329,7 @@ def calculate_glass(scheme, glass_type, portal_width, portal_height):
     glass_door_w = (portal_width / stvorki) - glass_door_w_sub
     glass_door_h = portal_height - GLASS_HEIGHT_DOOR_SUB
 
-    sash_door_w = portal_width / stvorki - glass_sash_w_sub
+    sash_door_w = (portal_width / stvorki) - glass_sash_w_sub
     sash_door_h = portal_height - GLASS_HEIGHT_SASH_SUB
 
     glass_price = get_glass_price(glass_type)
@@ -315,8 +337,8 @@ def calculate_glass(scheme, glass_type, portal_width, portal_height):
     glass_door_area = glass_door_w * glass_door_h
     sash_door_area = sash_door_w * sash_door_h
 
-    doors_price = glass_door_area * glass_price / 1000000
-    sashes_price = sash_door_area * glass_price / 1000000
+    doors_price = glass_door_area * doors_amount * glass_price / 1_000_000
+    sashes_price = sash_door_area * sashes_amount * glass_price / 1_000_000
 
     res = {'doors': {'price': doors_price, 'w_list': {glass_door_w: '-'}, 'h_list': {glass_door_h: doors_amount}},
            'sashes': {'price': sashes_price, 'w_list': {sash_door_w: '-'}, 'h_list': {sash_door_h: sashes_amount}}}
@@ -436,8 +458,9 @@ def calculate_work(workpiece: dict, portal_width, portal_height):
                 mul_w = mul_dict(has_w_list)
                 mul_h = mul_dict(has_h_list)
 
-                result[scheme][beam] = {'столяр': ceil((mul_w * beam_price_carpenter + mul_h * beam_price_carpenter) / 1000),
-                                        'маляр': ceil((mul_w * beam_price_painter + mul_h * beam_price_painter) / 1000)}
+                result[scheme][beam] = {
+                    'столяр': ceil((mul_w * beam_price_carpenter + mul_h * beam_price_carpenter) / 1000),
+                    'маляр': ceil((mul_w * beam_price_painter + mul_h * beam_price_painter) / 1000)}
                 continue
 
             if has_w_list:
@@ -476,27 +499,136 @@ def calculate_work(workpiece: dict, portal_width, portal_height):
     return result
 
 
+def calculate_glukhar_color(color, width, height, n_amount) -> dict:
+    """возвращает словарь: {"RAL-эмаль": 12, "RAL-грунт": 12}"""
+    CRD_varnish, CRD_grunt = get_coverage_rate_doors(color)  # varnish - лак/эмаль для простоты
+    glukhar_area = width * height / 1_000_000
+    price_varnish, price_grunt = get_price_color(color)
+
+    grunt_amount = round(CRD_grunt * glukhar_area, 2)
+    varnish_amount = round(CRD_varnish * glukhar_area, 2)
+
+    total_price_grunt = ceil(grunt_amount * price_grunt)
+    total_price_varnish = ceil(varnish_amount * price_varnish)
+    first_color_name = "RAL-эмаль" if color == "RAL" else "Лесс-лак"
+
+    return {first_color_name: {"price": total_price_varnish, "length": "-", "amount": varnish_amount,
+                               "N_amount": varnish_amount * n_amount, "N_price": total_price_varnish * n_amount},
+            f"{color}-грунт": {"price": total_price_grunt, "length": "-", "amount": grunt_amount,
+                               "N_amount": grunt_amount * n_amount, "N_price": total_price_grunt * n_amount, }}
+
+
+def calculate_glukhar_glass(width, height, amount, is_not_rectangle=False):
+    unloading = 0
+
+    glukar_width = width - 2 * GLUKHAR_GLASS_SUB
+    glukar_height = height - 2 * GLUKHAR_GLASS_SUB
+    glass_area = glukar_width * glukar_height / 1_000_000
+
+    if not is_not_rectangle:  # прямоугольник
+        price_glass = get_price_glass_glukhar_on_area(glass_area) * glass_area
+    else:
+        price_glass = get_price_glass_glukhar_on_area(10) * glass_area
+
+    weight_glass = glass_area * WEIGHT_GLASS_CONST
+
+    if weight_glass >= 160:
+        # нужна выгрузка, к total += 14_000
+        unloading = 14_000
+
+    result = {"unloading": unloading,
+              "price": price_glass, "length": {"w": glukar_width, "h": glukar_height},
+              "amount": 1, "N_amount": amount, "N_price": price_glass * amount}
+    return result
+
+
+def get_all_price(result):
+    price = 0
+    for beam, data in result.items():
+        if isinstance(result[beam], int):
+            # выгрузка или доставка являются числом
+            price += result[beam]
+        else:
+            # иначе имеем словарь типа: {'price': 8216, 'length': 6000, 'amount': 1, 'N_amount': 2, 'N_price': 16432}
+            price += result[beam]['price']
+    return price
+
+
+def calculate_glukhar(glukhar_data: dict):
+    """
+        Словарь имеет вид:
+        {   "material": 'сосна',
+            "color": 'RAL',
+            "glukhar1": {"width": 100.0, "height": 200.0, "amount": 2, "is_not_rectangle": False},
+            "glukhar2": {"width": 150.0, "height": 250.0, "amount": 2, "is_not_rectangle": true},
+            ...
+        }
+        """
+    result = {}
+    material = glukhar_data.get('material')
+    color = glukhar_data.get('color')
+
+    glukhar_data.pop('material')
+    glukhar_data.pop('color')
+
+    for glukhar in glukhar_data:
+        result[glukhar] = {}
+
+        #  параметры из полученных от пользователя данных
+        width = glukhar_data[glukhar]['width']
+        height = glukhar_data[glukhar]['height']
+        amount = glukhar_data[glukhar]['amount']
+        not_rectangle = glukhar_data[glukhar]['is_not_rectangle']
+
+        perimeter = get_perimeter(width, height)  # периметр глухаря
+        glukhar_area = width * height / 1_000_000
+
+        glukhar_price = ceil(get_price_glukhar(material) * perimeter)  # цена того, из чего изготовлен брус
+        glukhar_bars_amount = count_bars(width, height)
+
+        result[glukhar]['N'] = amount
+
+        # брус
+        result[glukhar][f'Брус ({material})'] = {"price": glukhar_price, "length": 6000, "amount": glukhar_bars_amount,
+                                                 "N_amount": amount * glukhar_bars_amount,
+                                                 "N_price": amount * glukhar_price}
+        # краска
+        glukhar_color_dict = calculate_glukhar_color(color, width, height, amount)
+        # {'Лесс-лак': {'price': 14598, 'amount': 8.11}, 'Лесс-грунт': {'price': 3851, 'amount': 4.53}}
+        for keys, values in glukhar_color_dict.items():
+            result[glukhar][keys] = values
+
+        # стеклопакет
+        glass_info = calculate_glukhar_glass(width, height, amount, not_rectangle)
+        unloading = glass_info['unloading']
+
+        glass_info.pop('unloading')
+
+        result[glukhar]['Стеклопакет'] = glass_info
+        result[glukhar]['Выгрузка'] = unloading
+
+        #  зарплата столяру и маляру
+        carpenter_salary_for_door = get_salary("door", 'carpenter')  # door = glukhar
+        painter_salary_for_door = get_salary("door", 'painter')  # door = glukhar
+
+        # расчёт зарплаты
+        carpenter_salary = ceil(glukhar_area * carpenter_salary_for_door)
+        painter_salary = ceil(glukhar_area * painter_salary_for_door)
+        result[glukhar]['Работа столяра'] = {"price": carpenter_salary, "length": "-", "amount": 1, "N_amount": amount,
+                                             "N_price": amount * carpenter_salary, }
+        result[glukhar]['Работа маляра'] = {"price": painter_salary, "length": "-", "amount": 1, "N_amount": amount,
+                                            "N_price": amount * painter_salary}
+
+        total_price = get_all_price(result[glukhar])
+        result[glukhar]['ИТОГО'] = {"price": total_price, "length": "-", "amount": 1, "N_amount": amount,
+                                    "N_price": amount * total_price}
+
+    return result
+
+
 if __name__ == '__main__':
-    workpiece = {'scheme_A': {'1K': {'price': 4356.0, 'w_list': {3000: 2}, 'h_list': {2150.0: 2}},
-                              '2': {'price': 1560.0, 'h_list': {2150.0: 1}},
-                              '3K': {'price': 360.0, 'h_list': {2150.0: 2}},
-                              '4K': {'price': 0, 'w_list': {0: 0}},
-                              '5K': {'price': 1260.0, 'w_list': {1500: 2, 1555: 1}, 'h_list': {2150.0: 2}},
-                              '6K': {'price': 0, 'w_list': {0: 0}},
-                              '7K': {'price': 1800.0, 'w_list': {1610: 1}, 'h_list': {2150.0: 2}},
-                              '8K': {'price': 374.0, 'w_list': {1700: 1}},
-                              '9C': {'price': 600.0, 'w_list': {1500: 2}, 'h_list': {2150.0: 2}},
-                              '10K': {'price': 178.5, 'w_list': {1700: 1}},
-                              '11K': {'price': 270.0, 'w_list': {3000.0: 1}},
-                              '12C': {'price': 1560.0, 'w_list': {1610: 1}, 'h_list': {2150.0: 2}},
-                              '13C': {'price': 670.0, 'w_list': {1610: 1}},
-                              '14C': {'price': 600.0, 'h_list': {2150.0: 2}},
-                              'ЮП-968': {'price': 789.0, 'w_list': {3000.0: 1}},
-                              'ЮП-969': {'price': 1431.0, 'w_list': {3000.0: 1}},
-                              'Фурнитура': {'price': 39500, 'w_list': {2600: 1}},
-                              'RAL-эмаль': {'price': 7417.5, 'w_list': {'-': 6.45}},
-                              'RAL-грунт': {'price': 3580.0, 'w_list': {'-': 3.58}},
-                              'Стеклопакет 40 мм створка': {'price': 23685.732, 'w_list': {1351.0: '-'},
-                                                            'h_list': {1948.0: 1}},
-                              'Стеклопакет 40 мм глухарь': {'price': 27267.84, 'w_list': {1440.0: '-'},
-                                                            'h_list': {2104.0: 1}}}}
+    test_gd = {'material': 'сосна', 'color': 'Лесс',
+               'glukhar1': {'width': 2600, 'height': 2600, 'amount': 2, 'is_not_rectangle': False},
+               'glukhar2': {'width': 1200, 'height': 2600, 'amount': 1, 'is_not_rectangle': False}}
+    res = calculate_glukhar(test_gd)
+    print(res)
