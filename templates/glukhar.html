@@ -269,6 +269,7 @@
         let currentN = 4;
         let glukharForms = [];
         let submitEnabled = false;
+        let originalDimensions = []; // массив объектов {width, height} для каждого глухаря
 
         const formsContainer = document.getElementById('formsContainer');
         const totalNInput = document.getElementById('totalN');
@@ -278,20 +279,18 @@
         const globalErrorDiv = document.getElementById('globalError');
         const resultsContainer = document.getElementById('resultsContainer');
 
-        // ---------- Динамическая загрузка XLSX (только при клике на Excel) ----------
+        // ---------- Динамическая загрузка XLSX ----------
         let xlsxPromise = null;
         function loadXLSX() {
             if (typeof XLSX !== 'undefined') return Promise.resolve();
             if (xlsxPromise) return xlsxPromise;
 
             xlsxPromise = new Promise((resolve, reject) => {
-                // Используем стабильный CDN от cdnjs (проверен, работает в РФ)
                 const script = document.createElement('script');
                 script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
                 script.async = true;
                 script.onload = () => resolve();
                 script.onerror = () => reject(new Error('Не удалось загрузить библиотеку Excel. Попробуйте позже или используйте CSV.'));
-                // Таймаут на всякий случай
                 const timeout = setTimeout(() => {
                     reject(new Error('Таймаут загрузки библиотеки Excel. Проверьте интернет-соединение.'));
                 }, 8000);
@@ -302,8 +301,8 @@
             return xlsxPromise;
         }
 
-        // Альтернативный экспорт в CSV (работает без внешних библиотек)
-        function exportToCSV(data, totalPrice) {
+        // Альтернативный экспорт в CSV (с размерами)
+        function exportToCSV(data, totalPrice, sizesArray) {
             const glukharKeys = Object.keys(data).filter(k => k.startsWith('glukhar')).sort((a,b) => {
                 const numA = parseInt(a.replace('glukhar',''));
                 const numB = parseInt(b.replace('glukhar',''));
@@ -331,7 +330,11 @@
                     { display: 'ИТОГО', keyFunc: () => 'ИТОГО' }
                 ];
 
-                csvRows.push([`Глухарь ${idx+1}`]);
+                let headerName = `Глухарь ${idx+1}`;
+                if (sizesArray && sizesArray[idx] && sizesArray[idx].width && sizesArray[idx].height) {
+                    headerName += ` (${sizesArray[idx].width} x ${sizesArray[idx].height} мм)`;
+                }
+                csvRows.push([headerName]);
                 csvRows.push(['НАИМЕНОВАНИЕ', 'ЦЕНА', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `ЦЕНА ЗА ${N_amount} ШТ`]);
 
                 for (let item of rowOrder) {
@@ -463,6 +466,7 @@
 
         function buildForms(n) {
             formsContainer.innerHTML = '';
+            originalDimensions = [];
             if (!n || n < 1) {
                 formsContainer.innerHTML = '<div class="error-message">Введите корректное N (целое число ≥ 1)</div>';
                 glukharForms = [];
@@ -560,8 +564,8 @@
             resultsContainer.style.display = 'none';
         }
 
-        // ---------- отображение результатов ----------
-        function displayResults(data) {
+        // ---------- отображение результатов (с размерами) ----------
+        function displayResults(data, originalSizes) {
             resultsContainer.innerHTML = '';
             const glukharKeys = Object.keys(data).filter(k => k.startsWith('glukhar')).sort((a,b) => {
                 const numA = parseInt(a.replace('glukhar',''));
@@ -581,11 +585,18 @@
                 const key = glukharKeys[idx];
                 const glukhar = data[key];
                 const N_amount = glukhar['N'];
+                const glukharNumber = idx + 1;
+
+                let sizeExtra = '';
+                if (originalSizes && originalSizes[idx] && originalSizes[idx].width && originalSizes[idx].height) {
+                    const w = originalSizes[idx].width;
+                    const h = originalSizes[idx].height;
+                    sizeExtra = ` (${w} x ${h} мм)`;
+                }
 
                 const materialKey = Object.keys(glukhar).find(k => k.startsWith('Брус'));
                 const materialFullName = materialKey || 'Брус (сосна)';
                 const color = glukhar['RAL-эмаль'] ? 'RAL' : (glukhar['Лесс-лак'] ? 'Лесс' : 'RAL');
-
 
                 const rowOrder = [
                     { display: materialFullName, keyFunc: () => materialFullName, isSimpleNumber: false },
@@ -602,7 +613,7 @@
                 const table = document.createElement('table');
                 table.className = 'result-table';
                 const caption = document.createElement('caption');
-                caption.textContent = `Глухарь ${idx+1}`;
+                caption.textContent = `Глухарь ${glukharNumber}${sizeExtra}`;
                 caption.style.fontSize = '1.2rem';
                 caption.style.fontWeight = 'bold';
                 caption.style.margin = '0.5rem 0';
@@ -682,7 +693,8 @@
             } else {
                 resultsContainer.appendChild(excelBtn);
             }
-            excelBtn.onclick = () => exportToExcel(data, totalOrderPrice);
+            // Передаём размеры в экспорт
+            excelBtn.onclick = () => exportToExcel(data, totalOrderPrice, originalSizes);
 
             resultsContainer.style.display = 'block';
         }
@@ -693,11 +705,10 @@
             return td;
         }
 
-        // ---------- Экспорт в Excel с ленивой загрузкой библиотеки и без строки "Доставка стекла" ----------
-        async function exportToExcel(data, totalPrice) {
+        // ---------- Экспорт в Excel (с размерами) ----------
+        async function exportToExcel(data, totalPrice, sizesArray) {
             try {
                 await loadXLSX();
-                // Если XLSX загрузился – делаем полноценный Excel
                 const glukharKeys = Object.keys(data).filter(k => k.startsWith('glukhar')).sort((a,b) => {
                     const numA = parseInt(a.replace('glukhar',''));
                     const numB = parseInt(b.replace('glukhar',''));
@@ -711,6 +722,7 @@
                     const materialKey = Object.keys(glukhar).find(k => k.startsWith('Брус'));
                     const materialFullName = materialKey || 'Брус (сосна)';
                     const color = glukhar['RAL-эмаль'] ? 'RAL' : (glukhar['Лесс-лак'] ? 'Лесс' : 'RAL');
+
                     const rowOrder = [
                         { display: materialFullName, keyFunc: () => materialFullName, isSimpleNumber: false },
                         { display: color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', keyFunc: () => color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', isSimpleNumber: false },
@@ -722,8 +734,14 @@
                         { display: 'Работа маляра', keyFunc: () => 'Работа маляра', isSimpleNumber: false },
                         { display: 'ИТОГО', keyFunc: () => 'ИТОГО', isSimpleNumber: false }
                     ];
-                    allRows.push([`Глухарь ${idx+1}`]);
+
+                    let headerName = `Глухарь ${idx+1}`;
+                    if (sizesArray && sizesArray[idx] && sizesArray[idx].width && sizesArray[idx].height) {
+                        headerName += ` (${sizesArray[idx].width} x ${sizesArray[idx].height} мм)`;
+                    }
+                    allRows.push([headerName]);
                     allRows.push(['НАИМЕНОВАНИЕ', 'ЦЕНА', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `ЦЕНА ЗА ${N_amount} ШТ`]);
+
                     for (let item of rowOrder) {
                         const rowKey = item.keyFunc();
                         const rowData = glukhar[rowKey];
@@ -763,13 +781,12 @@
                 console.warn('Ошибка загрузки XLSX, используем CSV:', err);
                 const useCSV = confirm('Не удалось загрузить библиотеку Excel. Скачать отчёт в формате CSV?');
                 if (useCSV) {
-                    exportToCSV(data, totalPrice);
+                    exportToCSV(data, totalPrice, sizesArray);
                 } else {
                     alert('Экспорт отменён. Вы можете попробовать перезагрузить страницу или скопировать данные вручную.');
                 }
             }
         }
-
 
         // ---------- отправка данных на сервер ----------
         function validateDimensions() {
@@ -815,6 +832,8 @@
 
             const result = {};
             let totalAmountCheck = 0;
+            const newOriginalDimensions = [];
+
             for (let i = 0; i < glukharForms.length; i++) {
                 const card = glukharForms[i];
                 const idx = i + 1;
@@ -830,6 +849,7 @@
 
                 result[`glukhar${idx}`] = { width, height, amount, is_not_rectangle };
                 totalAmountCheck += amount;
+                newOriginalDimensions.push({ width, height });
             }
 
             if (totalAmountCheck !== currentN) {
@@ -850,7 +870,8 @@
                 });
                 if (response.ok) {
                     const data = await response.json();
-                    displayResults(data);
+                    originalDimensions = newOriginalDimensions;
+                    displayResults(data, originalDimensions);
                 } else {
                     const errText = await response.text();
                     alert('Ошибка сервера: ' + errText);
