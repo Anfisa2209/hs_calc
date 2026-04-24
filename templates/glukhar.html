@@ -3,7 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Глухари – расчёт и результаты</title>
     <style>
         * { box-sizing: border-box; }
@@ -228,8 +227,6 @@
             background: #0f2c42;
         }
     </style>
-    <!-- Либа грузится асинхронно, но теперь есть механизм ожидания -->
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" async defer></script>
 </head>
 <body>
 <div class="container">
@@ -281,21 +278,105 @@
         const globalErrorDiv = document.getElementById('globalError');
         const resultsContainer = document.getElementById('resultsContainer');
 
-        // ---------- Функция ожидания загрузки XLSX ----------
-        function waitForXLSX(maxWaitMs = 5000) {
-            return new Promise((resolve, reject) => {
-                if (typeof XLSX !== 'undefined') return resolve();
-                const start = Date.now();
-                const interval = setInterval(() => {
-                    if (typeof XLSX !== 'undefined') {
-                        clearInterval(interval);
-                        resolve();
-                    } else if (Date.now() - start > maxWaitMs) {
-                        clearInterval(interval);
-                        reject(new Error('Timeout: XLSX not loaded'));
-                    }
-                }, 50);
+        // ---------- Динамическая загрузка XLSX (только при клике на Excel) ----------
+        let xlsxPromise = null;
+        function loadXLSX() {
+            if (typeof XLSX !== 'undefined') return Promise.resolve();
+            if (xlsxPromise) return xlsxPromise;
+
+            xlsxPromise = new Promise((resolve, reject) => {
+                // Используем стабильный CDN от cdnjs (проверен, работает в РФ)
+                const script = document.createElement('script');
+                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+                script.async = true;
+                script.onload = () => resolve();
+                script.onerror = () => reject(new Error('Не удалось загрузить библиотеку Excel. Попробуйте позже или используйте CSV.'));
+                // Таймаут на всякий случай
+                const timeout = setTimeout(() => {
+                    reject(new Error('Таймаут загрузки библиотеки Excel. Проверьте интернет-соединение.'));
+                }, 8000);
+                script.onload = () => { clearTimeout(timeout); resolve(); };
+                script.onerror = () => { clearTimeout(timeout); reject(new Error('Ошибка загрузки XLSX. Возможно, CDN заблокирован.')); };
+                document.head.appendChild(script);
             });
+            return xlsxPromise;
+        }
+
+        // Альтернативный экспорт в CSV (работает без внешних библиотек)
+        function exportToCSV(data, totalPrice) {
+            const glukharKeys = Object.keys(data).filter(k => k.startsWith('glukhar')).sort((a,b) => {
+                const numA = parseInt(a.replace('glukhar',''));
+                const numB = parseInt(b.replace('glukhar',''));
+                return numA - numB;
+            });
+
+            let csvRows = [];
+            for (let idx = 0; idx < glukharKeys.length; idx++) {
+                const key = glukharKeys[idx];
+                const glukhar = data[key];
+                const N_amount = glukhar['N'];
+                const materialKey = Object.keys(glukhar).find(k => k.startsWith('Брус'));
+                const materialFullName = materialKey || 'Брус (сосна)';
+                const color = glukhar['RAL-эмаль'] ? 'RAL' : (glukhar['Лесс-лак'] ? 'Лесс' : 'RAL');
+
+                const rowOrder = [
+                    { display: materialFullName, keyFunc: () => materialFullName },
+                    { display: color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', keyFunc: () => color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак' },
+                    ...(color === 'RAL' ? [{ display: 'RAL-грунт', keyFunc: () => 'RAL-грунт' }] : []),
+                    ...(color === 'Лесс' ? [{ display: 'Лесс-грунт', keyFunc: () => 'Лесс-грунт' }] : []),
+                    { display: 'Стеклопакет', keyFunc: () => 'Стеклопакет' },
+                    { display: 'Выгрузка', keyFunc: () => 'Выгрузка', isSimpleNumber: true },
+                    { display: 'Работа столяра', keyFunc: () => 'Работа столяра' },
+                    { display: 'Работа маляра', keyFunc: () => 'Работа маляра' },
+                    { display: 'ИТОГО', keyFunc: () => 'ИТОГО' }
+                ];
+
+                csvRows.push([`Глухарь ${idx+1}`]);
+                csvRows.push(['НАИМЕНОВАНИЕ', 'ЦЕНА', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `ЦЕНА ЗА ${N_amount} ШТ`]);
+
+                for (let item of rowOrder) {
+                    const rowKey = item.keyFunc();
+                    const rowData = glukhar[rowKey];
+                    if (rowData === undefined) continue;
+
+                    if (item.isSimpleNumber && typeof rowData === 'number') {
+                        const value = rowData;
+                        if (item.display === 'Выгрузка' && value === 0) continue;
+                        csvRows.push([item.display, value.toFixed(2), '—', 1, N_amount, (value * N_amount).toFixed(2)]);
+                        continue;
+                    }
+
+                    if (typeof rowData === 'object' && rowData !== null) {
+                        let sizeText = '—';
+                        if (rowData.length && typeof rowData.length === 'object') {
+                            sizeText = `${rowData.length.w} x ${rowData.length.h}`;
+                        } else if (rowData.length !== undefined && rowData.length !== '-') {
+                            sizeText = rowData.length;
+                        }
+                        csvRows.push([
+                            item.display,
+                            typeof rowData.price === 'number' ? rowData.price.toFixed(2) : rowData.price,
+                            sizeText,
+                            rowData.amount,
+                            rowData.N_amount,
+                            typeof rowData.N_price === 'number' ? rowData.N_price.toFixed(2) : rowData.N_price
+                        ]);
+                    }
+                }
+                csvRows.push([]);
+            }
+            csvRows.push([`ЗА ВЕСЬ ЗАКАЗ: ${totalPrice.toFixed(2)} руб.`]);
+
+            const csvContent = csvRows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(';')).join('\n');
+            const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.href = url;
+            link.setAttribute('download', `glukhari_order_${new Date().toISOString().slice(0,19)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
         }
 
         // ---------- функции управления формой ----------
@@ -505,6 +586,7 @@
                 const materialFullName = materialKey || 'Брус (сосна)';
                 const color = glukhar['RAL-эмаль'] ? 'RAL' : (glukhar['Лесс-лак'] ? 'Лесс' : 'RAL');
 
+
                 const rowOrder = [
                     { display: materialFullName, keyFunc: () => materialFullName, isSimpleNumber: false },
                     { display: color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', keyFunc: () => color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', isSimpleNumber: false },
@@ -512,7 +594,6 @@
                     ...(color === 'Лесс' ? [{ display: 'Лесс-грунт', keyFunc: () => 'Лесс-грунт', isSimpleNumber: false }] : []),
                     { display: 'Стеклопакет', keyFunc: () => 'Стеклопакет', isSimpleNumber: false },
                     { display: 'Выгрузка', keyFunc: () => 'Выгрузка', isSimpleNumber: true, showIfZero: false },
-                    { display: 'Доставка стекла', keyFunc: () => 'Доставка стекла', isSimpleNumber: true, showIfZero: true },
                     { display: 'Работа столяра', keyFunc: () => 'Работа столяра', isSimpleNumber: false },
                     { display: 'Работа маляра', keyFunc: () => 'Работа маляра', isSimpleNumber: false },
                     { display: 'ИТОГО', keyFunc: () => 'ИТОГО', isSimpleNumber: false }
@@ -601,7 +682,6 @@
             } else {
                 resultsContainer.appendChild(excelBtn);
             }
-            // Используем асинхронный обработчик с ожиданием
             excelBtn.onclick = () => exportToExcel(data, totalOrderPrice);
 
             resultsContainer.style.display = 'block';
@@ -613,93 +693,83 @@
             return td;
         }
 
-        // ---------- Асинхронный экспорт в Excel с ожиданием библиотеки ----------
+        // ---------- Экспорт в Excel с ленивой загрузкой библиотеки и без строки "Доставка стекла" ----------
         async function exportToExcel(data, totalPrice) {
             try {
-                await waitForXLSX();
-            } catch (err) {
-                alert('Не удалось загрузить библиотеку Excel. Проверьте соединение или перезагрузите страницу.');
-                return;
-            }
-
-            const glukharKeys = Object.keys(data).filter(k => k.startsWith('glukhar')).sort((a,b) => {
-                const numA = parseInt(a.replace('glukhar',''));
-                const numB = parseInt(b.replace('glukhar',''));
-                return numA - numB;
-            });
-
-            const allRows = [];
-
-            for (let idx = 0; idx < glukharKeys.length; idx++) {
-                const key = glukharKeys[idx];
-                const glukhar = data[key];
-                const N_amount = glukhar['N'];
-                const materialKey = Object.keys(glukhar).find(k => k.startsWith('Брус'));
-                const materialFullName = materialKey || 'Брус (сосна)';
-                const color = glukhar['RAL-эмаль'] ? 'RAL' : (glukhar['Лесс-лак'] ? 'Лесс' : 'RAL');
-
-                const rowOrder = [
-                    { display: materialFullName, keyFunc: () => materialFullName, isSimpleNumber: false },
-                    { display: color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', keyFunc: () => color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', isSimpleNumber: false },
-                    ...(color === 'RAL' ? [{ display: 'RAL-грунт', keyFunc: () => 'RAL-грунт', isSimpleNumber: false }] : []),
-                    ...(color === 'Лесс' ? [{ display: 'Лесс-грунт', keyFunc: () => 'Лесс-грунт', isSimpleNumber: false }] : []),
-                    { display: 'Стеклопакет', keyFunc: () => 'Стеклопакет', isSimpleNumber: false },
-                    { display: 'Выгрузка', keyFunc: () => 'Выгрузка', isSimpleNumber: true, showIfZero: false },
-                    { display: 'Доставка стекла', keyFunc: () => 'Доставка стекла', isSimpleNumber: true, showIfZero: true },
-                    { display: 'Работа столяра', keyFunc: () => 'Работа столяра', isSimpleNumber: false },
-                    { display: 'Работа маляра', keyFunc: () => 'Работа маляра', isSimpleNumber: false },
-                    { display: 'ИТОГО', keyFunc: () => 'ИТОГО', isSimpleNumber: false }
-                ];
-
-                allRows.push([`Глухарь ${idx+1}`]);
-                allRows.push(['НАИМЕНОВАНИЕ', 'ЦЕНА', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `ЦЕНА ЗА ${N_amount} ШТ`]);
-
-                for (let item of rowOrder) {
-                    const rowKey = item.keyFunc();
-                    const rowData = glukhar[rowKey];
-                    if (rowData === undefined) continue;
-
-                    if (item.isSimpleNumber && typeof rowData === 'number') {
-                        const value = rowData;
-                        if (item.display === 'Выгрузка' && value === 0) continue;
-                        allRows.push([
-                            item.display,
-                            value.toFixed(2),
-                            '—',
-                            1,
-                            N_amount,
-                            (value * N_amount).toFixed(2)
-                        ]);
-                        continue;
-                    }
-
-                    if (typeof rowData === 'object' && rowData !== null) {
-                        let sizeText = '—';
-                        if (rowData.length && typeof rowData.length === 'object') {
-                            sizeText = `${rowData.length.w} x ${rowData.length.h}`;
-                        } else if (rowData.length !== undefined && rowData.length !== '-') {
-                            sizeText = rowData.length;
+                await loadXLSX();
+                // Если XLSX загрузился – делаем полноценный Excel
+                const glukharKeys = Object.keys(data).filter(k => k.startsWith('glukhar')).sort((a,b) => {
+                    const numA = parseInt(a.replace('glukhar',''));
+                    const numB = parseInt(b.replace('glukhar',''));
+                    return numA - numB;
+                });
+                const allRows = [];
+                for (let idx = 0; idx < glukharKeys.length; idx++) {
+                    const key = glukharKeys[idx];
+                    const glukhar = data[key];
+                    const N_amount = glukhar['N'];
+                    const materialKey = Object.keys(glukhar).find(k => k.startsWith('Брус'));
+                    const materialFullName = materialKey || 'Брус (сосна)';
+                    const color = glukhar['RAL-эмаль'] ? 'RAL' : (glukhar['Лесс-лак'] ? 'Лесс' : 'RAL');
+                    const rowOrder = [
+                        { display: materialFullName, keyFunc: () => materialFullName, isSimpleNumber: false },
+                        { display: color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', keyFunc: () => color === 'RAL' ? 'RAL-эмаль' : 'Лесс-лак', isSimpleNumber: false },
+                        ...(color === 'RAL' ? [{ display: 'RAL-грунт', keyFunc: () => 'RAL-грунт', isSimpleNumber: false }] : []),
+                        ...(color === 'Лесс' ? [{ display: 'Лесс-грунт', keyFunc: () => 'Лесс-грунт', isSimpleNumber: false }] : []),
+                        { display: 'Стеклопакет', keyFunc: () => 'Стеклопакет', isSimpleNumber: false },
+                        { display: 'Выгрузка', keyFunc: () => 'Выгрузка', isSimpleNumber: true, showIfZero: false },
+                        { display: 'Работа столяра', keyFunc: () => 'Работа столяра', isSimpleNumber: false },
+                        { display: 'Работа маляра', keyFunc: () => 'Работа маляра', isSimpleNumber: false },
+                        { display: 'ИТОГО', keyFunc: () => 'ИТОГО', isSimpleNumber: false }
+                    ];
+                    allRows.push([`Глухарь ${idx+1}`]);
+                    allRows.push(['НАИМЕНОВАНИЕ', 'ЦЕНА', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `ЦЕНА ЗА ${N_amount} ШТ`]);
+                    for (let item of rowOrder) {
+                        const rowKey = item.keyFunc();
+                        const rowData = glukhar[rowKey];
+                        if (rowData === undefined) continue;
+                        if (item.isSimpleNumber && typeof rowData === 'number') {
+                            const value = rowData;
+                            if (item.display === 'Выгрузка' && value === 0) continue;
+                            allRows.push([item.display, value.toFixed(2), '—', 1, N_amount, (value * N_amount).toFixed(2)]);
+                            continue;
                         }
-                        allRows.push([
-                            item.display,
-                            typeof rowData.price === 'number' ? rowData.price.toFixed(2) : rowData.price,
-                            sizeText,
-                            rowData.amount,
-                            rowData.N_amount,
-                            typeof rowData.N_price === 'number' ? rowData.N_price.toFixed(2) : rowData.N_price
-                        ]);
+                        if (typeof rowData === 'object' && rowData !== null) {
+                            let sizeText = '—';
+                            if (rowData.length && typeof rowData.length === 'object') {
+                                sizeText = `${rowData.length.w} x ${rowData.length.h}`;
+                            } else if (rowData.length !== undefined && rowData.length !== '-') {
+                                sizeText = rowData.length;
+                            }
+                            allRows.push([
+                                item.display,
+                                typeof rowData.price === 'number' ? rowData.price.toFixed(2) : rowData.price,
+                                sizeText,
+                                rowData.amount,
+                                rowData.N_amount,
+                                typeof rowData.N_price === 'number' ? rowData.N_price.toFixed(2) : rowData.N_price
+                            ]);
+                        }
                     }
+                    allRows.push([]);
                 }
-                allRows.push([]);
+                allRows.push([`ЗА ВЕСЬ ЗАКАЗ: ${totalPrice.toFixed(2)} руб.`]);
+                const ws = XLSX.utils.aoa_to_sheet(allRows);
+                ws['!cols'] = [{wch:25},{wch:12},{wch:18},{wch:14},{wch:18},{wch:18}];
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Глухари');
+                XLSX.writeFile(wb, `glukhari_order_${new Date().toISOString().slice(0,19)}.xlsx`);
+            } catch (err) {
+                console.warn('Ошибка загрузки XLSX, используем CSV:', err);
+                const useCSV = confirm('Не удалось загрузить библиотеку Excel. Скачать отчёт в формате CSV?');
+                if (useCSV) {
+                    exportToCSV(data, totalPrice);
+                } else {
+                    alert('Экспорт отменён. Вы можете попробовать перезагрузить страницу или скопировать данные вручную.');
+                }
             }
-            allRows.push([`ЗА ВЕСЬ ЗАКАЗ: ${totalPrice.toFixed(2)} руб.`]);
-
-            const ws = XLSX.utils.aoa_to_sheet(allRows);
-            ws['!cols'] = [{wch:25},{wch:12},{wch:18},{wch:14},{wch:18},{wch:18}];
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Глухари');
-            XLSX.writeFile(wb, `glukhari_order_${new Date().toISOString().slice(0,19)}.xlsx`);
         }
+
 
         // ---------- отправка данных на сервер ----------
         function validateDimensions() {
@@ -804,6 +874,5 @@
         regenerate();
     })();
 </script>
-
 </body>
 </html>
