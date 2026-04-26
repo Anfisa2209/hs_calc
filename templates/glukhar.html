@@ -332,10 +332,14 @@
 
                 let headerName = `Глухарь ${idx+1}`;
                 if (sizesArray && sizesArray[idx] && sizesArray[idx].width && sizesArray[idx].height) {
-                    headerName += ` (${sizesArray[idx].width} x ${sizesArray[idx].height} мм)`;
+                    const w = sizesArray[idx].width;
+                    const h = sizesArray[idx].height;
+                    const area = (w * h) / 1000000;
+                    const areaStr = area.toFixed(1);
+                    headerName += ` (${w} x ${h} мм, площадь ${areaStr} м²)`;
                 }
                 csvRows.push([headerName]);
-                csvRows.push(['НАИМЕНОВАНИЕ', 'ЦЕНА', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `ЦЕНА ЗА ${N_amount} ШТ`]);
+                csvRows.push(['НАИМЕНОВАНИЕ', 'СТОИМОСТЬ', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `СТОИМОСТЬ ЗА ${N_amount} ШТ`]);
 
                 for (let item of rowOrder) {
                     const rowKey = item.keyFunc();
@@ -591,7 +595,9 @@
                 if (originalSizes && originalSizes[idx] && originalSizes[idx].width && originalSizes[idx].height) {
                     const w = originalSizes[idx].width;
                     const h = originalSizes[idx].height;
-                    sizeExtra = ` (${w} x ${h} мм)`;
+                    const area = (w * h) / 1000000;
+                    const areaStr = area.toFixed(1);
+                    sizeExtra = ` (${w} x ${h} мм, площадь ${areaStr} м²)`;
                 }
 
                 const materialKey = Object.keys(glukhar).find(k => k.startsWith('Брус'));
@@ -622,7 +628,7 @@
 
                 const thead = document.createElement('thead');
                 const headerRow = document.createElement('tr');
-                const headers = ['НАИМЕНОВАНИЕ', 'ЦЕНА', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `ЦЕНА ЗА ${N_amount} ШТ`];
+                const headers = ['НАИМЕНОВАНИЕ', 'СТОИМОСТЬ', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `СТОИМОСТЬ ЗА ${N_amount} ШТ`];
                 headers.forEach(h => {
                     const th = document.createElement('th');
                     th.textContent = h;
@@ -737,10 +743,14 @@
 
                     let headerName = `Глухарь ${idx+1}`;
                     if (sizesArray && sizesArray[idx] && sizesArray[idx].width && sizesArray[idx].height) {
-                        headerName += ` (${sizesArray[idx].width} x ${sizesArray[idx].height} мм)`;
+                        const w = sizesArray[idx].width;
+                        const h = sizesArray[idx].height;
+                        const area = (w * h) / 1000000;
+                        const areaStr = area.toFixed(1);
+                        headerName += ` (${w} x ${h} мм, площадь ${areaStr} м²)`;
                     }
                     allRows.push([headerName]);
-                    allRows.push(['НАИМЕНОВАНИЕ', 'ЦЕНА', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `ЦЕНА ЗА ${N_amount} ШТ`]);
+                    allRows.push(['НАИМЕНОВАНИЕ', 'СТОИМОСТЬ', 'РАЗМЕР', 'КОЛ-ВО ЗА 1 ШТ', `КОЛ-ВО ЗА ${N_amount} ШТ`, `СТОИМОСТЬ ЗА ${N_amount} ШТ`]);
 
                     for (let item of rowOrder) {
                         const rowKey = item.keyFunc();
@@ -749,7 +759,14 @@
                         if (item.isSimpleNumber && typeof rowData === 'number') {
                             const value = rowData;
                             if (item.display === 'Выгрузка' && value === 0) continue;
-                            allRows.push([item.display, value.toFixed(2), '—', 1, N_amount, (value * N_amount).toFixed(2)]);
+                            allRows.push([
+                                item.display,
+                                value,
+                                '—',
+                                1,
+                                N_amount,
+                                value * N_amount
+                            ]);
                             continue;
                         }
                         if (typeof rowData === 'object' && rowData !== null) {
@@ -759,13 +776,15 @@
                             } else if (rowData.length !== undefined && rowData.length !== '-') {
                                 sizeText = rowData.length;
                             }
+                            const price = typeof rowData.price === 'number' ? rowData.price : parseFloat(rowData.price);
+                            const n_price = typeof rowData.N_price === 'number' ? rowData.N_price : parseFloat(rowData.N_price);
                             allRows.push([
                                 item.display,
-                                typeof rowData.price === 'number' ? rowData.price.toFixed(2) : rowData.price,
+                                isNaN(price) ? rowData.price : price,
                                 sizeText,
                                 rowData.amount,
                                 rowData.N_amount,
-                                typeof rowData.N_price === 'number' ? rowData.N_price.toFixed(2) : rowData.N_price
+                                isNaN(n_price) ? rowData.N_price : n_price
                             ]);
                         }
                     }

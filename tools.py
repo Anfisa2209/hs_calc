@@ -1,5 +1,5 @@
 from collections import Counter
-from math import ceil
+from math import ceil, trunc
 
 from sqlite import get_price, get_length, get_door_amount, get_fixed_sash_amount, get_rails_amount, get_price_color, \
     get_coverage_rate_sashes, get_coverage_rate_doors, get_sub_num, get_glass_price, get_salary, get_price_glukhar, \
@@ -32,7 +32,13 @@ def get_door_area(portal_width, portal_height, scheme):
 
 
 def get_perimeter(width, height):
+    """Возвращает периметр в метрах"""
     return 2 * (width + height) / 1_000
+
+
+def find_multiple_perimeter(perimeter, n=6):
+    """Находит ближайший периметр, который кратный n м; по умолчанию n=6"""
+    return ceil(perimeter / n) * n
 
 
 def count_frequencies(lst):
@@ -91,13 +97,13 @@ def calculate_parts(total_length, part_length=3000):
     return parts
 
 
-def count_bars(width: float, height: float, bar_length: float = 6000) -> int:
+def count_bars(width: float, height: float, bar_length: float = 6) -> int:
     """
-    Возвращает количество брусков длиной bar_length (по умолчанию 6 мм),
+    Возвращает количество брусков длиной bar_length (по умолчанию 6 м),
     необходимых для покрытия периметра прямоугольника с заданными
     шириной и высотой.
     """
-    perimeter = 2 * (width + height) / 1000
+    perimeter = find_multiple_perimeter(2 * (width + height) / 1000)
     # Округляем вверх, так как нужно целое число брусков
     return ceil(perimeter / bar_length)
 
@@ -545,6 +551,8 @@ def calculate_glukhar_glass(width, height, amount, is_not_rectangle=False):
 def get_all_price(result):
     price = 0
     for beam, data in result.items():
+        if beam == "N":
+            continue
         if isinstance(result[beam], int):
             # выгрузка или доставка являются числом
             price += result[beam]
@@ -583,7 +591,9 @@ def calculate_glukhar(glukhar_data: dict):
         perimeter = get_perimeter(width, height)  # периметр глухаря
         glukhar_area = width * height / 1_000_000
 
-        glukhar_price = ceil(get_price_glukhar(material) * perimeter)  # цена того, из чего изготовлен брус
+        bigger_perimeter = find_multiple_perimeter(perimeter)
+
+        glukhar_price = ceil(get_price_glukhar(material) * bigger_perimeter)  # цена того, из чего изготовлен брус
         glukhar_bars_amount = count_bars(width, height)
 
         result[glukhar]['N'] = amount
