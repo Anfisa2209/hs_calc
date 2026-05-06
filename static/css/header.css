@@ -1,0 +1,124 @@
+/* Сброс стандартных отступов для header, чтобы кнопка профиля могла быть точно в правом верхнем углу */
+body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fb;
+            margin: 0;
+            padding: 2rem;
+            color: #1e2a3e;
+        }
+
+header {
+    position: relative;
+    min-height: 80px; /* обеспечиваем место для кнопки в правом верхнем углу */
+    margin: 0;
+    padding: 0;
+}
+
+/* Контейнер первой кнопки ("Рассчитать глухарь") – оставляем в левом верхнем углу */
+.header_btn {
+    display: inline-block;
+    margin-left: 10px;
+}
+
+/* Кнопка "Рассчитать глухарь"  */
+.header_btn a {
+    display: inline-block !important;
+    padding: 12px 24px !important;   /* увеличиваем отступы */
+    font-size: 1.2rem !important;    /* увеличиваем шрифт */
+    background-color: #4CAF50 !important;
+    color: white !important;
+    text-decoration: none !important;
+    border-radius: 8px !important;   /* скругляем углы (можно и 4px, но для современного вида) */
+    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+/* Необязательный эффект при наведении на первую кнопку */
+.header_btn a:hover {
+    background-color: #45a049;
+    transform: scale(1.02);
+}
+
+/* Контейнер кнопки профиля – позиционируем в правом верхнем углу */
+header div:last-child {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    margin: 0 !important; /* убираем inline margin */
+}
+
+/* Кнопка профиля – делаем круглой, крупной, с тенью */
+header div:last-child a {
+    /* Переопределяем inline-стили */
+    display: inline-flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    width: 56px !important;          /* ширина круга */
+    height: 56px !important;         /* высота круга */
+    padding: 0 !important;           /* убираем внутренние отступы */
+    background: linear-gradient(135deg, #6c5ce7, #a363d9) !important;  /* градиент вместо серого */
+    color: white !important;
+    border-radius: 50% !important;   /* идеальный круг */
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+    text-decoration: none !important;
+    transition: all 0.25s ease;
+    position: relative;               /* для позиционирования всплывающей надписи */
+}
+
+/* Увеличиваем иконку внутри кнопки */
+header div:last-child a i {
+    font-size: 28px !important;
+}
+
+/* Эффект при наведении на круглую кнопку (лёгкое увеличение) */
+header div:last-child a:hover {
+    transform: scale(1.05);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
+    background: linear-gradient(135deg, #7d6ef0, #b77bee);
+}
+
+/* Всплывающая надпись "Мой профиль" под кнопкой при наведении */
+header div:last-child a:hover::after {
+    content: "Мой профиль";
+    position: absolute;
+    top: 100%;                /* размещаем сразу под кнопкой */
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 12px;         /* небольшой отступ от кнопки */
+    background-color: rgba(0, 0, 0, 0.75);
+    color: #fff;
+    font-size: 14px;
+    font-weight: normal;
+    white-space: nowrap;
+    padding: 6px 12px;
+    border-radius: 30px;
+    backdrop-filter: blur(4px);
+    pointer-events: none;     /* чтобы надпись не мешала клику */
+    z-index: 10;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    font-family: inherit;
+}
+
+/* Дополнительно: чтобы надпись не обрезалась, если header имеет overflow hidden */
+header {
+    overflow: visible !important;
+}
+
+/* Для мобильных устройств можно чуть адаптировать, но по заданию не обязательно */
+@media (max-width: 600px) {
+    header div:last-child a {
+        width: 48px !important;
+        height: 48px !important;
+    }
+    header div:last-child a i {
+        font-size: 24px !important;
+    }
+    header div:first-child a {
+        padding: 8px 16px !important;
+        font-size: 1rem !important;
+    }
+    header div:last-child a:hover::after {
+        font-size: 12px;
+        margin-top: 8px;
+        padding: 4px 10px;
+    }
+}

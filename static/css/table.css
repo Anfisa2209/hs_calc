@@ -1,0 +1,39 @@
+@import url('header.css');
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin-bottom: 10px;
+    background-color: white;
+}
+th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+}
+th {
+    background-color: #f2f2f2;
+}
+.download-btn {
+    margin-bottom: 30px;
+    padding: 8px 16px;
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-right: 10px;
+}
+.download-btn:hover {
+    background-color: #45a049;
+}
+.labor-btn {
+    background-color: #ff4444;
+    margin-top: 20px;
+}
+.labor-btn:hover {
+    background-color: #cc0000;
+}
+.total-row {
+    font-weight: bold;
+    background-color: #f9f9f9;

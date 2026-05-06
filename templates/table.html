@@ -1,49 +1,6 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Данные схем</title>
-    <style>
-        table {
-            border-collapse: collapse;
-            width: 100%;
-            margin-bottom: 10px;
-        }
-        th, td {
-            border: 1px solid #ddd;
-            padding: 8px;
-            text-align: left;
-        }
-        th {
-            background-color: #f2f2f2;
-        }
-        .download-btn {
-            margin-bottom: 30px;
-            padding: 8px 16px;
-            background-color: #4CAF50;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            margin-right: 10px;
-        }
-        .download-btn:hover {
-            background-color: #45a049;
-        }
-        .labor-btn {
-            background-color: #ff4444;
-            margin-top: 20px;
-        }
-        .labor-btn:hover {
-            background-color: #cc0000;
-        }
-        .total-row {
-            font-weight: bold;
-            background-color: #f9f9f9;
-        }
-    </style>
-    <!-- Подключаем библиотеку SheetJS для работы с Excel -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-</head>
+{% extends "base.html" %}
+
+{% block content %}
 <body>
     {% for scheme_name, scheme_data in data.items() %}
         <h2>Схема {{ scheme_name[-1] }}</h2>
@@ -210,4 +167,4 @@
         }
     </script>
 </body>
-</html>
+{% endblock %}

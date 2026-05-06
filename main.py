@@ -1,11 +1,32 @@
-from flask import Flask, render_template, request, jsonify, redirect, flash
+from flask import Flask, render_template, request, jsonify, redirect, flash, url_for
+from flask_login import LoginManager, login_user, login_required, logout_user, current_user
+from flask_restful import Api
+
+from api.users.users_resource import UsersResource, UsersListResource
+from data import db_session
+from data.models.users import User
+from error import error_handlers
 
 from forms.calculation_form import CalculationForm
+from forms.login_form import LoginForm
+from forms.register_form import RegisterForm
 from sqlite import get_all_schemes
 from tools import calculate_beams, calculate_glukhar
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key-here'
+
+api_init = Api(app)
+API_PREFIX = 'api'
+
+error_handlers(app)
+
+api_init.add_resource(UsersResource, f'/{API_PREFIX}/users/<int:user_id>')
+api_init.add_resource(UsersListResource, f'/{API_PREFIX}/users')
+
+login_manager = LoginManager()
+login_manager.init_app(app)
+
 HEIGHT = 0  # оригинальная высота портала
 WIDTH = 0  # оригинальная ширина портала
 SELECTED_SCHEMES = []  # схемы, для которых надо вывести расчет брусков
@@ -15,7 +36,14 @@ HARDWARE = ''
 GLAZING = ''
 
 
+@login_manager.user_loader
+def load_user(user_id):
+    db_ses = db_session.create_session()
+    return db_ses.get(User, user_id)
+
+
 @app.route('/', methods=['GET', 'POST'])
+@login_required
 def index():
     global HEIGHT, WIDTH, HAS_RAIN, SELECTED_SCHEMES, COLOR, HARDWARE, GLAZING
     form = CalculationForm()
@@ -43,7 +71,7 @@ def index():
         # Передаем новые параметры в функцию calculate
         return redirect('/result')
 
-    return render_template('enter_w_h.html', form=form, schemes_list=schemes_list)
+    return render_template('enter_w_h.html', css_url='style.css', form=form, schemes_list=schemes_list)
 
 
 @app.route('/get_schemes/<int:width>')
@@ -58,15 +86,18 @@ def get_schemes(width):
     } for s in filtered_schemes])
 
 
+@login_required
 @app.route('/result')
 def result_beams():
     data, labor_data = calculate_beams(portal_width=WIDTH, portal_height=HEIGHT, has_rain=HAS_RAIN, hardware=HARDWARE,
                                        color=COLOR,
                                        glass_type=GLAZING,
                                        schemes=SELECTED_SCHEMES)
-    return render_template('table.html', data=data, labor_data=labor_data, portal_width=WIDTH, portal_height=HEIGHT)
+    return render_template('table.html', css_url='table.css', data=data, labor_data=labor_data, portal_width=WIDTH,
+                           portal_height=HEIGHT)
 
 
+@login_required
 @app.route('/glukhar', methods=['POST', "GET"])
 def glukhar_info():
     """
@@ -117,8 +148,59 @@ def glukhar_info():
 
         return result
 
-    return render_template("glukhar.html")
+    return render_template("glukhar.html", css_url='glukhar.css')
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    form = LoginForm()
+    css_file = url_for('static', filename='css/login.css')
+
+    if form.validate_on_submit():
+        db_sess = db_session.create_session()
+        user = db_sess.query(User).filter(User.name == form.username.data).first()
+        if user and user.check_password(form.password.data):
+            login_user(user, remember=form.remember_me.data)
+            return redirect("/")
+        return render_template('login.html',
+                               username_message="Неправильное имя пользователя или пароль",
+                               form=form, css_url=css_file)
+    return render_template('login.html', title='Авторизация', form=form, css_url=css_file)
+
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    form = RegisterForm()
+    css_file = url_for('static', filename='css/login.css')
+    if form.validate_on_submit():
+        if form.password.data != form.password_again.data:
+            return render_template('register.html', title='Регистрация',
+                                   form=form,
+                                   password_message="Пароли не совпадают", css_url=css_file)
+        db_sess = db_session.create_session()
+        if db_sess.query(User).filter(User.email == form.email.data).first():
+            return render_template('register.html', title='Регистрация',
+                                   form=form,
+                                   email_message="Такой пользователь уже есть", css_url=css_file)
+        user = User(email=form.email.data, name=form.name.data)
+        user.set_password(form.password.data)
+        db_sess.add(user)
+        db_sess.commit()
+        login_user(user, remember=form.remember_me.data)
+        return redirect('/')
+    return render_template('register.html', css_url=css_file, title='Регистрация', form=form)
+
+
+@app.route('/profile')
+@login_required
+def profile():
+    return current_user.name
+
+
+def main():
+    db_session.global_init('db/hs_portal.db')
+    app.run(port=8080, host='127.0.0.1', debug=True)
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    main()

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1 class="text-center mt-3">{{error_message}}</h1>
+  {% if error_message.startswith("Вы не зарегистрированы!")%}
+       <h1 class="text-center mt-3" style=""><a href="{{ url_for('login') }}">Войдите в аккаунт</a></h1>
+
+  {% endif %}
+
+{% endblock %}
