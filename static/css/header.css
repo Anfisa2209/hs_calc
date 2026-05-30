@@ -1,11 +1,11 @@
 /* Сброс стандартных отступов для header, чтобы кнопка профиля могла быть точно в правом верхнем углу */
 body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #f5f7fb;
-            margin: 0;
-            padding: 2rem;
-            color: #1e2a3e;
-        }
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f5f7fb;
+    margin: 0;
+    padding: 2rem;
+    color: #1e2a3e;
+}
 
 header {
     position: relative;
@@ -32,10 +32,22 @@ header {
     transition: transform 0.2s ease, background-color 0.2s ease;
 }
 
+.dangerous_btn {
+    display: inline-block !important;
+    padding: 12px 24px !important;   /* увеличиваем отступы */
+    font-size: 1.2rem !important;    /* увеличиваем шрифт */
+    background-color: #d62d38 !important;
+    color: white !important;
+    text-decoration: none !important;
+    border-radius: 8px !important;   /* скругляем углы (можно и 4px, но для современного вида) */
+    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
 /* Необязательный эффект при наведении на первую кнопку */
-.header_btn a:hover {
+.header_btn a:hover, .dangerous_btn:hover {
     background-color: #45a049;
     transform: scale(1.02);
+    cursor: pointer;
 }
 
 /* Контейнер кнопки профиля – позиционируем в правом верхнем углу */
@@ -103,22 +115,29 @@ header {
     overflow: visible !important;
 }
 
-/* Для мобильных устройств можно чуть адаптировать, но по заданию не обязательно */
-@media (max-width: 600px) {
-    header div:last-child a {
-        width: 48px !important;
-        height: 48px !important;
-    }
-    header div:last-child a i {
-        font-size: 24px !important;
-    }
-    header div:first-child a {
-        padding: 8px 16px !important;
-        font-size: 1rem !important;
-    }
-    header div:last-child a:hover::after {
-        font-size: 12px;
-        margin-top: 8px;
-        padding: 4px 10px;
-    }
+.btn-success {
+    color: #fff;
+    background-color: #28a745;
+    border-color: #28a745;
+    border-radius:30px;
 }
+.btn-success:hover {
+    cursor:pointer;
+}
+.btn {
+    display: inline-block;
+    font-weight: 400;
+    text-align: center;
+    white-space: nowrap;
+    vertical-align: middle;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    border: 1px solid transparent;
+    padding: .375rem .75rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    border-radius: .25rem;
+    transition: color .15s ease-in-out, background-color .15s ease-in-out, border-color .15s ease-in-out, box-shadow .15s ease-in-out;
+

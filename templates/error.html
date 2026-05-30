@@ -1,10 +1,26 @@
 {% extends "base.html" %}
 
 {% block content %}
-  <h1 class="text-center mt-3">{{error_message}}</h1>
-  {% if error_message.startswith("Вы не зарегистрированы!")%}
-       <h1 class="text-center mt-3" style=""><a href="{{ url_for('login') }}">Войдите в аккаунт</a></h1>
+<style>
+    h1 {display: flex;
+    justify-content: center;    /* выравнивание по горизонтали */
+    align-items: center;        /* выравнивание по вертикали */
+    margin: 0 auto;       /* центрирование по горизонтали */
+    width: fit-content;
+    border-radius:30px;}
+    a {
+    text-align: center; text-decoration: none; color:#854f34
+    }
+    a:hover {cursor:pointer;}
+</style>
+    <h1 style="text-align: center;color:red">{{error_message}}</h1>
+    <br>
+    {% if error_message.startswith("Вы не зарегистрированы!")%}
+       <h1 style="background-color:#97cc1d;">
+           <a href="{{ url_for('login') }}">Войдите в аккаунт</a>
+       </h1>
 
-  {% endif %}
+    {% endif %}
+
 
 {% endblock %}

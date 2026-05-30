@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+    <h1 style="text-align:center">Регистрация пользователя</h1>
+    <div class="login-container">
+        <form action="" method="post">
+            {{ form.hidden_tag() }}
+            <div class="input-wrapper">
+                <p>
+                    {{ form.name.label }}<br>
+                    {{ form.name(class="form-control") }}<br>
+                    {% for error in form.name.errors %}
+                        <p class="alert alert-danger" role="alert">
+                            {{ error }}
+                        </p>
+                    {% endfor %}
+                </p>
+            </div>
+            <div class="message">{{ username_message }}</div>
+
+            <div class="input-wrapper">
+                <p>
+                    {{ form.password.label }}<br>
+                    {{ form.password(class="form-control", type="password") }}
+                    <i class="fa-solid fa-lock input-icon"></i><br>
+                    {% for error in form.password.errors %}
+                        <div class="alert alert-danger" role="alert">
+                            {{ error }}
+                        </div>
+                    {% endfor %}
+                </p>
+            </div>
+            <div class="message">{{ password_message }}</div>
+
+            <div class="input-wrapper">
+                <p>
+                    {{ form.password_again.label }}<br>
+                    {{ form.password_again(class="form-control", type="password") }}
+                    <i class="fa-solid fa-lock input-icon"></i><br>
+                    {% for error in form.password_again.errors %}
+                        <div class="alert alert-danger" role="alert">
+                            {{ error }}
+                        </div>
+                    {% endfor %}
+                </p>
+            </div>
+
+            <div class="input-wrapper">
+                <p>
+                    {{ form.user_role.label }}<br>
+                    {{ form.user_role(class="form-control") }}<br>
+                    {% for error in form.user_role.errors %}
+                        <div class="alert alert-danger" role="alert">
+                            {{ error }}
+                        </div>
+                    {% endfor %}
+                </p>
+            </div>
+
+            <p>{{ form.submit(type="submit", class="btn btn-success") }}</p>
+        </form>
+    </div>
+{% endblock %}

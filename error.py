@@ -2,7 +2,8 @@ from flask import render_template
 
 
 def error_handlers(app):
-    css_url = 'style.css'
+    css_url = 'header.css'
+
     @app.errorhandler(401)
     def internal_error(error):
         return render_template('error.html', css_url=css_url, error_message="Вы не зарегистрированы!"), 403

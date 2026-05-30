@@ -1,10 +1,5 @@
 @import url('style.css');
 
-.menu-bar{
-    opacity: 1;
-    visibility: visible;
-
-}
 .message {
     font-size:20px;
     color:white;
@@ -41,6 +36,7 @@
     height: 45px;
     transition: all 0.3s ease;
     font-family: Calibri;
+    width: 100%;
 }
 
 .form-control:focus {

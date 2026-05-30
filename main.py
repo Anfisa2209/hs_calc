@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, redirect, flash, url_for
+from flask import Flask, render_template, request, jsonify, redirect, flash, url_for, abort
 from flask_login import LoginManager, login_user, login_required, logout_user, current_user
 from flask_restful import Api
 
@@ -9,7 +9,7 @@ from error import error_handlers
 
 from forms.calculation_form import CalculationForm
 from forms.login_form import LoginForm
-from forms.register_form import RegisterForm
+from forms.register_form import RegisterUserForm
 from sqlite import get_all_schemes
 from tools import calculate_beams, calculate_glukhar
 
@@ -42,10 +42,19 @@ def load_user(user_id):
     return db_ses.get(User, user_id)
 
 
+@app.route('/logout')
+@login_required
+def logout():
+    logout_user()
+    return redirect('/')
+
+
 @app.route('/', methods=['GET', 'POST'])
 @login_required
 def index():
     global HEIGHT, WIDTH, HAS_RAIN, SELECTED_SCHEMES, COLOR, HARDWARE, GLAZING
+    if current_user.role == 3:
+        abort(403)
     form = CalculationForm()
     schemes_list = get_all_schemes()
 
@@ -154,47 +163,68 @@ def glukhar_info():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     form = LoginForm()
-    css_file = url_for('static', filename='css/login.css')
+    css_file = 'login.css'
 
     if form.validate_on_submit():
         db_sess = db_session.create_session()
         user = db_sess.query(User).filter(User.name == form.username.data).first()
         if user and user.check_password(form.password.data):
             login_user(user, remember=form.remember_me.data)
-            return redirect("/")
+            if current_user.role != 2:
+                return redirect("/dealer")
+            return redirect('/')
         return render_template('login.html',
                                username_message="Неправильное имя пользователя или пароль",
                                form=form, css_url=css_file)
     return render_template('login.html', title='Авторизация', form=form, css_url=css_file)
 
 
-@app.route('/register', methods=['GET', 'POST'])
-def register():
-    form = RegisterForm()
-    css_file = url_for('static', filename='css/login.css')
+@app.route('/dealer', methods=["GET", "POST"])
+@login_required
+def dealer_page():
+    if current_user.role == 2:
+        abort(403)
+    if request.method == "POST":
+        portal_dict = {}  # словарь, где будут сохранены данные о глухарях, полученные в функции glukhar_info
+        data = request.get_json()
+        if not data:
+            return jsonify({"error": "Missing JSON body"}), 400
+        return data
+    return render_template('dealer.html', css_url='calculate.css')
+
+
+@app.route('/profile')
+@login_required
+def profile():
+    return render_template('profile.html', css_url='style.css')
+
+
+@app.route('/add_user', methods=['GET', 'POST'])
+@login_required
+def add_user():
+    if current_user.role != 1:
+        abort(403)
+    form = RegisterUserForm()
+    css_file = 'login.css'
     if form.validate_on_submit():
         if form.password.data != form.password_again.data:
             return render_template('register.html', title='Регистрация',
                                    form=form,
                                    password_message="Пароли не совпадают", css_url=css_file)
         db_sess = db_session.create_session()
-        if db_sess.query(User).filter(User.email == form.email.data).first():
-            return render_template('register.html', title='Регистрация',
+        if db_sess.query(User).filter(User.name == form.name.data).first():
+            return render_template('add_user.html', title='Регистрация нового пользователя',
                                    form=form,
-                                   email_message="Такой пользователь уже есть", css_url=css_file)
-        user = User(email=form.email.data, name=form.name.data)
+                                   username_message="Такой пользователь уже есть, придумайте другой username",
+                                   css_url=css_file)
+        user = User(name=form.name.data, role=form.user_role.data)
         user.set_password(form.password.data)
         db_sess.add(user)
         db_sess.commit()
-        login_user(user, remember=form.remember_me.data)
+        # login_user(user)
         return redirect('/')
-    return render_template('register.html', css_url=css_file, title='Регистрация', form=form)
 
-
-@app.route('/profile')
-@login_required
-def profile():
-    return current_user.name
+    return render_template('add_user.html', css_url=css_file, form=form)
 
 
 def main():

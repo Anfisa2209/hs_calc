@@ -1,0 +1,238 @@
+@import url('header.css');
+
+.choose-scheme{
+   display: flex !important;
+   justify-content: center !important;
+}
+
+.row-fields {
+    display: flex;
+}
+
+.size-field {
+    flex: 1;
+}
+
+.portal-size p {
+    float: none;
+}
+.parent {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: 1fr;
+    grid-column-gap: 0px;
+    grid-row-gap: 0px;
+}
+
+.materials-options {
+    display: flex;
+    gap: 20px;
+    margin: 15px 0;
+}
+.material-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    border: 2px solid transparent;
+    padding: 10px;
+    transition: all 0.3s ease;
+}
+
+.material-option:hover {
+    border-color: #ffc107;
+}
+
+.material-option input[type="radio"] {
+    margin: 10px 0;
+}
+
+.material-img {
+    width: 150px;
+    height: 100px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-bottom: 5px;
+}
+
+.material-label {
+    font-size: 0.9em;
+    text-align: center;
+}
+
+.color-options {
+    display:flex;
+    flex-direction: row;
+}
+
+.glass-options {
+    display:flex;
+    flex-direction: row;
+}
+.image-div { grid-area: 1 / 1 / 2 / 2; }
+.image-div img {
+    width: 600px;
+    height: auto;
+    border-radius: 8px;
+    margin-left: 20px;
+    position:fixed;
+}
+.parameters { grid-area: 1 / 2 / 2 / 3; }
+
+.handle-preview {
+    margin: 20px 0;
+    padding: 15px;
+}
+
+.handle-preview img {
+    border: 2px solid #ffc107;
+    border-radius: 6px;
+    margin-top: 10px;
+}
+
+.alert-danger {
+    color: #721c24;
+    background-color: #f8d7da;
+    border: 1px solid #f5c6cb;
+    padding: 0.75rem 1.25rem;
+    border-radius: 0.25rem;
+    margin: 0.5rem 0;
+    font-size: 0.9em;
+}
+
+.portal-card {
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 30px;
+    background: #fcf0bb;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    transition: all 0.2s;
+    }
+.portal-card.hidden-card {
+    display: none;
+
+}
+.form-row-inline {
+    display: flex;
+    gap: 20px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+.form-row-inline .field-group {
+    flex: 1;
+    min-width: 140px;
+}
+.area-display {
+    font-weight: bold;
+    background: #f0f0f0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    display: inline-block;
+}
+.schemes-section {
+    margin: 20px 0;
+    border-top: 1px solid #eee;
+    padding-top: 15px;
+}
+.scheme-card {
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    padding: 10px;
+    margin: 8px;
+    display: inline-block;
+    width: 180px;
+    text-align: center;
+    cursor: pointer;
+    transition: 0.2s;
+    background: #fafafa;
+}
+.scheme-card.selected {
+    background: #ffe6b3;
+    border-color: #ffc107;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+.scheme-card img {
+    max-width: 100%;
+    height: auto;
+    margin: 8px 0;
+    border-radius: 4px;
+}
+.scheme-name {
+    font-weight: bold;
+}
+
+.portal-footer {
+    margin-top: 20px;
+    display: flex;
+    gap: 20px;
+    border-top: 1px solid #eee;
+    padding-top: 15px;
+}
+.portal-footer .field-group {
+    flex: 1;
+}
+.total-summary {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 10px;
+    margin: 20px 0;
+    display: flex;
+    gap: 30px;
+    flex-wrap: wrap;
+}
+.total-summary .field-group {
+    flex: 1;
+}
+.submit-area {
+    margin: 20px 0;
+    text-align: center;
+}
+.glukhar-grid {
+    padding: 1.2rem 1.5rem;
+    border-radius: 20px;
+    margin-bottom: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1.5rem;
+    background-color:beige;
+}
+.error-message {
+    color: #d9534f;
+    background: #f2dede;
+    padding: 10px;
+    border-radius: 6px;
+    margin: 10px 0;
+}
+.info-badge {
+    background: #e9ecef;
+    padding: 8px 15px;
+    border-radius: 20px;
+    display: inline-block;
+    margin-left: 15px;
+}
+.schemes-container {
+    margin-top: 15px;
+
+}
+
+.form-control{
+    border-radius:30px;
+    height:30;
+    font-family:  Verdana;
+    font-size:13px;
+    margin:10px;
+
+}
+.field-group label, .material-group, .glass-group, .handle-group {
+    font-family:  Verdana;
+    font-size:20px;
+    margin: 10px;
+}
+
+.field-group input {
+    font-family:  Verdana;
+    font-size:20px;
+}

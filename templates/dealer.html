@@ -1,0 +1,472 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container">
+    <h1>📐 Формирование заказа порталов</h1>
+
+    <div class="n-section">
+        <div class="n-field">
+            <label>🏷️ Сколько всего порталов в заказе? (N)</label>
+            <input type="number" id="totalN" min="1" value="2" step="1">
+        </div>
+        <br>
+        <button id="generateBtn" class="btn btn-success">Создать формы</button>
+        <div class="info-badge" id="sumStatus">Сумма portal_amount: 0 / N</div>
+    </div>
+    <br>
+    <div id="portalsContainer" class="glukhar-grid"></div>
+
+    <div class="total-summary">
+        <div class="field-group">
+            <label>🚚 Доставка (руб):</label>
+            <input type="number" id="delivery" class="form-control" value="50000" min="50000" step="1000">
+        </div>
+        <div class="field-group">
+            <label>📦 Разгрузка (руб):</label>
+            <input type="number" id="razgruzka" class="form-control" value="50000" min="0" step="1000">
+        </div>
+    </div>
+
+    <div class="submit-area">
+        <button id="submitBtn" class="btn btn-success btn-lg" disabled>РАССЧИТАТЬ ВСЕ ПОРТАЛЫ</button>
+    </div>
+    <div id="globalError" class="error-message" style="display: none;"></div>
+    <div id="resultsContainer" class="results-container" style="display: none;"></div>
+</div>
+
+<script>
+    (function() {
+        let currentN = 2;
+        let portalForms = [];          // массив DOM-элементов карточек
+        let submitEnabled = false;
+        let allPortalsData = {};       // для сбора перед отправкой
+
+        const portalsContainer = document.getElementById('portalsContainer');
+        const totalNInput = document.getElementById('totalN');
+        const generateBtn = document.getElementById('generateBtn');
+        const submitBtn = document.getElementById('submitBtn');
+        const sumStatusSpan = document.getElementById('sumStatus');
+        const globalErrorDiv = document.getElementById('globalError');
+        const deliveryInput = document.getElementById('delivery');
+        const razgruzkaInput = document.getElementById('razgruzka');
+
+        // ---- вспомогательные функции для работы с формами ----
+        function updateSumAndVisibility() {
+            if (!portalForms.length) {
+                sumStatusSpan.innerText = `Сумма portal_amount: 0 / ${currentN}`;
+                submitBtn.disabled = true;
+                return;
+            }
+            let amounts = [];
+            for (let i = 0; i < portalForms.length; i++) {
+                const amountInput = portalForms[i].querySelector('.portal-amount');
+                let val = parseInt(amountInput.value, 10);
+                if (isNaN(val)) val = 0;
+                amounts[i] = Math.max(0, val);
+            }
+            const total = amounts.reduce((a,b) => a + b, 0);
+            sumStatusSpan.innerText = `Сумма portal_amount: ${total} / ${currentN}`;
+
+            let hideFromIndex = -1;
+            if (total === currentN && currentN > 0) {
+                let cumulative = 0;
+                for (let i = 0; i < amounts.length; i++) {
+                    cumulative += amounts[i];
+                    if (cumulative === currentN) {
+                        hideFromIndex = i + 1;
+                        break;
+                    }
+                }
+            }
+
+            for (let i = 0; i < portalForms.length; i++) {
+                const card = portalForms[i];
+                const shouldHide = (hideFromIndex !== -1 && i >= hideFromIndex);
+                if (shouldHide) {
+                    card.classList.add('hidden-card');
+                    // отключаем все поля внутри скрытой карточки
+                    card.querySelectorAll('input, select, textarea, button').forEach(el => el.disabled = true);
+                } else {
+                    card.classList.remove('hidden-card');
+                    card.querySelectorAll('input, select, textarea, button').forEach(el => el.disabled = false);
+                    // дополнительные проверки: если поле montage нужно пересчитать при показе
+                    const widthInp = card.querySelector('.portal-width');
+                    const heightInp = card.querySelector('.portal-height');
+                    if (widthInp && heightInp && widthInp.value && heightInp.value) {
+                        recalcMontageForCard(card);
+                    }
+                }
+            }
+
+            // повторно считаем сумму только по видимым карточкам (на всякий случай)
+            let visibleTotal = 0;
+            for (let i = 0; i < portalForms.length; i++) {
+                if (!portalForms[i].classList.contains('hidden-card')) {
+                    const am = portalForms[i].querySelector('.portal-amount');
+                    let v = parseInt(am?.value, 10) || 0;
+                    visibleTotal += v;
+                }
+            }
+            sumStatusSpan.innerText = `Сумма portal_amount: ${visibleTotal} / ${currentN}`;
+
+            if (visibleTotal === currentN && currentN > 0) {
+                submitBtn.disabled = false;
+                globalErrorDiv.style.display = 'none';
+                submitEnabled = true;
+            } else {
+                submitBtn.disabled = true;
+                submitEnabled = false;
+                if (visibleTotal !== currentN && portalForms.length > 0) {
+                    globalErrorDiv.innerText = `⚠️ Сумма количеств (${visibleTotal}) не равна общему числу порталов (${currentN}). Отредактируйте поля "Количество".`;
+                    globalErrorDiv.style.display = 'block';
+                } else {
+                    globalErrorDiv.style.display = 'none';
+                }
+            }
+        }
+
+        // пересчёт монтажа для конкретной карточки (площадь * 12000)
+        function recalcMontageForCard(card) {
+            const width = parseFloat(card.querySelector('.portal-width')?.value) || 0;
+            const height = parseFloat(card.querySelector('.portal-height')?.value) || 0;
+            const areaM2 = (width * height) / 1000000;
+            const baseMontage = areaM2 * 12000;
+            const montageInput = card.querySelector('.portal-montage');
+            if (montageInput) {
+                const currentVal = parseFloat(montageInput.value) || 0;
+                montageInput.min = baseMontage.toFixed(2);
+                if (currentVal < baseMontage || isNaN(currentVal)) {
+                    montageInput.value = baseMontage.toFixed(2);
+                } else {
+                    // пользователь может оставить больше
+                    montageInput.value = Math.max(baseMontage, currentVal).toFixed(2);
+                }
+            }
+            // обновить отображение площади
+            const areaSpan = card.querySelector('.area-value');
+            if (areaSpan) areaSpan.innerText = areaM2.toFixed(2);
+            return areaM2;
+        }
+
+        // загрузка схем для конкретного портала (по ширине)
+        async function loadSchemesForCard(card, widthValue) {
+            const container = card.querySelector('.schemes-container');
+            if (!container) return;
+            if (!widthValue || widthValue <= 0) {
+                container.innerHTML = '<p class="text-muted">Введите ширину для загрузки схем</p>';
+                return;
+            }
+            try {
+                const response = await fetch(`/get_schemes/${widthValue}`);
+                const schemes = await response.json();
+                container.innerHTML = '';
+                if (schemes.length === 0) {
+                    container.innerHTML = '<p>Нет подходящих схем для указанной ширины</p>';
+                    return;
+                }
+                // режим single — radio
+                schemes.forEach(scheme => {
+                    const isSelected = (card.dataset.selectedScheme === scheme.name);
+                    const schemeDiv = document.createElement('div');
+                    schemeDiv.className = `scheme-card ${isSelected ? 'selected' : ''}`;
+                    schemeDiv.dataset.schemeName = scheme.name;
+                    schemeDiv.innerHTML = `
+                        <div class="scheme-name">${scheme.name}</div>
+                        <img src="${scheme.image_url}" alt="${scheme.name}" style="max-width:100%" onerror="this.style.display='none'">
+                        <div class="scheme-checkbox">
+                            <input type="radio" name="scheme_${card.dataset.index}" value="${scheme.name}" ${isSelected ? 'checked' : ''}>
+                            Выбрать
+                        </div>
+                    `;
+                    container.appendChild(schemeDiv);
+                });
+                // обработчики выбора схемы
+                container.querySelectorAll('.scheme-card').forEach(cardDiv => {
+                    const radio = cardDiv.querySelector('input[type="radio"]');
+                    if (radio) {
+                        radio.addEventListener('change', (e) => {
+                            if (e.target.checked) {
+                                container.querySelectorAll('.scheme-card').forEach(c => c.classList.remove('selected'));
+                                cardDiv.classList.add('selected');
+                                card.dataset.selectedScheme = e.target.value;
+                            }
+                        });
+                    }
+                    cardDiv.addEventListener('click', (e) => {
+                        if (e.target.tagName !== 'INPUT') {
+                            const radioBtn = cardDiv.querySelector('input[type="radio"]');
+                            if (radioBtn) radioBtn.checked = true;
+                            const changeEvent = new Event('change', { bubbles: true });
+                            radioBtn.dispatchEvent(changeEvent);
+                        }
+                    });
+                });
+            } catch (err) {
+                console.error('Ошибка загрузки схем:', err);
+                container.innerHTML = '<p class="error-message">Не удалось загрузить схемы</p>';
+            }
+        }
+
+        // создание одной карточки портала
+        function createPortalCard(index) {
+            const card = document.createElement('div');
+            card.className = 'portal-card';
+            card.dataset.index = index;
+            card.dataset.selectedScheme = '';
+            const cardId = `portal_${index}`;
+
+            // HTML структура: ширина/высота + площадь; схемы; остальные параметры как в calculate.html
+            card.innerHTML = `
+                <h3>🚪 Портал ${index}</h3>
+                <div class="form-row-inline">
+                    <div class="field-group">
+                        <label>Ширина (мм):</label>
+
+                        <input type="number" step="1" class="form-control portal-width" value="1500" placeholder="ширина">
+                    </div>
+                    <div class="field-group">
+                        <label>Высота (мм):</label>
+
+                        <input type="number" step="1" class="form-control portal-height" value="2100" placeholder="высота">
+                    </div>
+                    <div class="field-group">
+                        <label>📐 Площадь (м²):</label>
+                        <span class="area-display"><span class="area-value">0.00</span> м²</span>
+                    </div>
+                </div>
+
+                <div class="schemes-section">
+                    <label><strong>Выберите схему (одна на портал):</strong></label>
+                    <div class="schemes-container" data-selection-mode="single"></div>
+                </div>
+
+                <div class="material-group">
+                    <span>🌲 Материал:</span>
+                    <div class="materials-options">
+                        <label class="material-option" data-mat="дуб">
+                            <input type="radio" name="material_${cardId}" value="дуб" checked>
+                            <img src="/static/img/calculate_form_img/materials/oak.png" class="material-img"><span class="material-label">Дуб</span>
+                        </label>
+                        <label class="material-option" data-mat="сосна">
+                            <input type="radio" name="material_${cardId}" value="сосна">
+                            <img src="/static/img/calculate_form_img/materials/pine.png" class="material-img"><span class="material-label">Сосна</span>
+                        </label>
+                        <label class="material-option" data-mat="лиственница">
+                            <input type="radio" name="material_${cardId}" value="лиственница">
+                            <img src="/static/img/calculate_form_img/materials/larch.png" class="material-img"><span class="material-label">Лиственница</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="glass-group">
+                    <span>🔎 Стеклопакет:</span>
+                    <div class="glass-options">
+                        <label class="material-option">
+                            <input type="radio" name="steklo_${cardId}" value="40 мм закалённый" checked>
+                            <img src="/static/img/calculate_form_img/steklopaket/однокамерный.jpg" class="material-img"><span class="material-label">40 мм закалённый</span>
+                        </label>
+                        <label class="material-option">
+                            <input type="radio" name="steklo_${cardId}" value="52 мм закалённый">
+                            <img src="/static/img/calculate_form_img/steklopaket/двухкамерный.jpg" class="material-img"><span class="material-label">52 мм закалённый</span>
+                        </label>
+                    </div>
+                </div>
+                <br>
+
+                <div class="handle-group">
+                    <span>🎨 Цвет ручки:</span>
+                    <div class="color-options">
+                        <label class="material-option"><input type="radio" name="handle_color_${cardId}" value="серебро" checked> <img src="/static/img/calculate_form_img/handle_colors/серебро.jpg" class="material-img"><span>Серебро</span></label>
+                        <label class="material-option"><input type="radio" name="handle_color_${cardId}" value="бронза"> <img src="/static/img/calculate_form_img/handle_colors/бронза.jpg" class="material-img"><span>Бронза</span></label>
+                        <label class="material-option"><input type="radio" name="handle_color_${cardId}" value="белый"> <img src="/static/img/calculate_form_img/handle_colors/белый.jpg" class="material-img"><span>Белый</span></label>
+                        <label class="material-option"><input type="radio" name="handle_color_${cardId}" value="коричневый"> <img src="/static/img/calculate_form_img/handle_colors/коричневый.jpg" class="material-img"><span>Коричневый</span></label>
+                    </div>
+                </div>
+                <br>
+                <div class="handle-group">
+                    <span>🔑 Модель ручки:</span>
+                    <br>
+                    <div class="handle-options">
+                        <label><input type="radio" name="handle_model_${cardId}" value="односторонняя" checked> Односторонняя</label>
+                        <label><input type="radio" name="handle_model_${cardId}" value="двухсторонняя"> Двухсторонняя</label>
+                    </div>
+                </div>
+                <br>
+                <div class="handle-group">
+                    <span>🎨 Цвет портала (RAL/Лесс):</span>
+                    <br>
+                    <div>
+                        <label><input type="radio" name="portal_color_${cardId}" value="RAL" checked> RAL</label>
+                        <label><input type="radio" name="portal_color_${cardId}" value="Лесс"> Лесс</label>
+                    </div>
+                </div>
+
+                <div class="portal-footer">
+                    <div class="field-group">
+                        <label>💰 Монтаж (руб):</label>
+                        <input type="number" step="100" class="form-control portal-montage" value="0" min="0">
+                    </div>
+                    <div class="field-group">
+                        <label>📦 Количество:</label>
+                        <input type="number" min="0" step="1" class="form-control portal-amount" value="0">
+                    </div>
+                </div>
+            `;
+
+            // обработчики для пересчёта площади и монтажа
+            const widthInput = card.querySelector('.portal-width');
+            const heightInput = card.querySelector('.portal-height');
+            const amountInput = card.querySelector('.portal-amount');
+            const updateAreaAndMontage = () => {
+                const area = recalcMontageForCard(card);
+                // дополнительно при изменении размеров перезагружаем схемы
+                const w = parseFloat(widthInput.value);
+                if (w > 0) {
+                    loadSchemesForCard(card, w);
+                } else {
+                    card.querySelector('.schemes-container').innerHTML = '<p>Введите ширину</p>';
+                }
+                updateSumAndVisibility();
+            };
+            widthInput.addEventListener('input', updateAreaAndMontage);
+            heightInput.addEventListener('input', updateAreaAndMontage);
+            amountInput.addEventListener('input', updateSumAndVisibility);
+
+            // авто-увеличение монтажа: запрещаем уменьшать ниже базового (проверка при потере фокуса)
+            const montageInput = card.querySelector('.portal-montage');
+            montageInput.addEventListener('blur', function() {
+                const base = parseFloat(this.min) || 0;
+                let val = parseFloat(this.value) || 0;
+                if (val < base) this.value = base.toFixed(2);
+                else this.value = val.toFixed(2);
+            });
+
+            // инициализация площади и монтажа
+            setTimeout(() => updateAreaAndMontage(), 10);
+            return card;
+        }
+
+        function buildForms(n) {
+            portalsContainer.innerHTML = '';
+            if (!n || n < 1) {
+                portalsContainer.innerHTML = '<div class="error-message">Введите корректное N (≥1)</div>';
+                portalForms = [];
+                submitBtn.disabled = true;
+                sumStatusSpan.innerText = `Сумма portal_amount: 0 / ${currentN}`;
+                return;
+            }
+
+            const gridDiv = document.createElement('div');
+            gridDiv.className = 'glukhar-grid';
+            const cards = [];
+            for (let i = 1; i <= n; i++) {
+                const card = createPortalCard(i);
+                gridDiv.appendChild(card);
+                cards.push(card);
+            }
+            portalsContainer.appendChild(gridDiv);
+            portalForms = cards;
+            updateSumAndVisibility();
+        }
+
+        function regenerate() {
+            let n = parseInt(totalNInput.value, 10);
+            if (isNaN(n) || n < 1) {
+                totalNInput.value = currentN;
+                n = currentN;
+            }
+            currentN = n;
+            buildForms(currentN);
+            document.getElementById('resultsContainer').style.display = 'none';
+        }
+
+        // сбор данных со всех видимых карточек
+        function collectDataFromVisiblePortals() {
+            const portalsData = {};
+            for (let i = 0; i < portalForms.length; i++) {
+                const card = portalForms[i];
+                if (card.classList.contains('hidden-card')) continue;
+                const idx = card.dataset.index;
+                const width = parseFloat(card.querySelector('.portal-width')?.value) || 0;
+                const height = parseFloat(card.querySelector('.portal-height')?.value) || 0;
+                const materialRadio = card.querySelector(`input[name="material_portal_${card.dataset.index}"]:checked`);
+                const material = materialRadio ? materialRadio.value : 'дуб';
+                const stekloRadio = card.querySelector(`input[name="steklo_portal_${card.dataset.index}"]:checked`);
+                const steklopakets = stekloRadio ? stekloRadio.value : '40 мм закалённый';
+                const handleColorRadio = card.querySelector(`input[name="handle_color_portal_${card.dataset.index}"]:checked`);
+                const handle_color = handleColorRadio ? handleColorRadio.value : 'серебро';
+                const handleModelRadio = card.querySelector(`input[name="handle_model_portal_${card.dataset.index}"]:checked`);
+                const handle_models = handleModelRadio ? handleModelRadio.value : 'односторонняя';
+                const portalColorRadio = card.querySelector(`input[name="portal_color_portal_${card.dataset.index}"]:checked`);
+                const color = portalColorRadio ? portalColorRadio.value : 'RAL';
+                const montage = parseFloat(card.querySelector('.portal-montage')?.value) || 0;
+                const portal_amount = parseInt(card.querySelector('.portal-amount')?.value, 10) || 0;
+
+                portalsData[`portal${idx}`] = {
+                    width, height, material, steklopakets,
+                    handle_color, handle_models, color,
+                    montage, portal_amount
+                };
+            }
+            return portalsData;
+        }
+
+        async function submitData() {
+            if (!submitEnabled) {
+                alert('Сумма portal_amount не равна N. Отредактируйте количество в формах.');
+                return;
+            }
+            const portals = collectDataFromVisiblePortals();
+            const delivery = parseFloat(deliveryInput.value) || 0;
+            const razgruzka = parseFloat(razgruzkaInput.value) || 0;
+
+            const payload = {
+                ...portals,
+                delivery: delivery,
+                razgruzka: razgruzka
+            };
+
+            // проверка минимальной доставки
+            if (delivery < 50000) {
+                globalErrorDiv.innerText = 'Доставка не может быть меньше 50 000 рублей.';
+                globalErrorDiv.style.display = 'block';
+                return;
+            }
+
+            try {
+                const response = await fetch('/dealer', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (response.ok) {
+                    const result = await response.json();
+                    // отображение результатов (пример)
+                    const resultsContainer = document.getElementById('resultsContainer');
+                    resultsContainer.innerHTML = `<pre>${JSON.stringify(result, null, 2)}</pre>`;
+                    resultsContainer.style.display = 'block';
+                } else {
+                    const err = await response.text();
+                    alert('Ошибка сервера: ' + err);
+                }
+            } catch (err) {
+                alert('Ошибка соединения: ' + err.message);
+            }
+        }
+
+        // инициализация событий
+        generateBtn.addEventListener('click', regenerate);
+        submitBtn.addEventListener('click', submitData);
+        totalNInput.addEventListener('change', () => {
+            const newN = parseInt(totalNInput.value, 10);
+            if (!isNaN(newN) && newN > 0 && newN !== currentN) {
+                regenerate();
+            } else if (isNaN(newN) || newN < 1) {
+                totalNInput.value = currentN;
+            }
+        });
+        regenerate();
+    })();
+</script>
+{% endblock %}

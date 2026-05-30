@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+
+{% if current_user.role == 1%}  <!--- если текущий пользователь админ--->
+<div style="margin: 10px;" class="header_btn">
+    <a href="/add_user">
+        Добавить нового пользователя
+    </a>
+</div>
+{% endif %}
+
+
+<div class="dangerous_btn" >
+    <a href="/logout">Выйти из аккаунта</a>
+</div>
+{% endblock %}
