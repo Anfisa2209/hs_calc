@@ -12,16 +12,14 @@ GLUKHAR_GLASS_SUB = 78  # (мм) - ширина бруса, которая от�
 WEIGHT_GLASS_CONST = 55  # 55 кг в 1 м² стеклопакета (нужно для расчета веса для определения выгрузки и разноски)
 
 BEAM_LIST_FOR_WORK = ['1K', '2', '3K', '4K', '5K', '6K', '7K', '8K', '9C', '10K', '11K', '14C']
-
+COEF_FURNITURE = 1.1  # коэффициент дилера для фурнтиры
 # ЦЕНА ФУРНИТУРЫ
-price_dict = {'Standard': 39500, 'Standard+': 53500}
+price_dict = {'Standard': 39500 * COEF_FURNITURE, 'Standard+': 53500 * COEF_FURNITURE}
 length_dict = {'Standard': 2600, 'Standard+': 3000}
 
 
 def mul_dict(dictionary):
-    for key, value in dictionary.items():
-        result = key * value
-        return result
+    return sum([k * v for k, v in dictionary.items()])
 
 
 def get_door_area(portal_width, portal_height, scheme):

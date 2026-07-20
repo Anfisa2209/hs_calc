@@ -41,10 +41,17 @@
             background-color: #f9f9f9;
         }
     </style>
+
     <!-- Подключаем библиотеку SheetJS для работы с Excel -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
+    <div style=" margin: 10px;">  <!-- сейчас нужно убрать кнопку с глухарями-->
+            <a href="/"
+               style="display: inline-block; padding: 8px 16px; background-color: #4CAF50; color: white; text-decoration: none; border-radius: 4px;">
+                На главную
+            </a>
+        </div>
     {% for scheme_name, scheme_data in data.items() %}
         <h2>Схема {{ scheme_name[-1] }}</h2>
         <table id="table-{{ scheme_name }}" data-width="{{ portal_width }}" data-height="{{ portal_height }}">
@@ -90,8 +97,18 @@
 
                 {# Добавляем строку ИТОГО #}
                 <tr class="total-row">
-                    <td>ИТОГО</td>
-                    <td>{{ ns.total_price|round(2) }}</td>
+                    <td>Рекомендованная розничная цена без доставки и монтажа</td>
+                    <td>{{ ns.total_price|round() }}</td>
+                    <td colspan="2"></td>
+                </tr>
+                <tr class="total-row">
+                    <td>Заработок дилера - 25% (если он сам осуществляет монтаж и доставку)</td>
+                    <td>{{ (ns.total_price|round(2) * 0.25)|round()}}</td>
+                    <td colspan="2"></td>
+                </tr>
+                 <tr class="total-row">
+                    <td>Заработок дилера - 10% (если он не участвует в монтаже и доставке)</td>
+                    <td>{{ (ns.total_price|round(2) * 0.1)|round()}}</td>
                     <td colspan="2"></td>
                 </tr>
             </tbody>
@@ -130,7 +147,7 @@
                 </tr>
             </tbody>
         </table>
-        <button class="download-btn labor-btn" onclick="exportLaborToExcel('{{ scheme_name }}', 'Трудозатраты_схема_{{ scheme_name[-1] }}')">
+        <button class="download-btn labor-btn" onclick="exportLaborToExcel('{{ scheme_name }}', 'Трудозатраты_схема_{{ scheme_name[-1] }}')" style="display: none">
             Скачать трудозатраты в Excel
         </button>
         {% endif %}

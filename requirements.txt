@@ -1,10 +1,9 @@
 blinker
 certifi
-charset
 click
 colorama
 Flask
-Flask
+flask_wtf
 idna
 itsdangerous
 Jinja2
